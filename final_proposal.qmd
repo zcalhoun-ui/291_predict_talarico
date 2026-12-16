@@ -371,6 +371,30 @@ final.table |>
 ```
 
 
+```{r}
+library(dplyr)
+library(broom)
+
+# 1. Generate predicted probabilities on your holdout test set
+test_results <- final_glm |>
+  augment(newdata = future, type.predict = "response") |>
+  mutate(
+    # Convert probabilities into binary 0/1 predictions using a 0.5 threshold
+    predicted_class = ifelse(.fitted >= 0.5, 1, 0)
+  )
+
+# 2. Confusion Matrix (Rows = Actual, Columns = Predicted)
+conf_matrix <- table(
+  Actual    = test_results$senate_binary,
+  Predicted = test_results$predicted_class
+)
+print(conf_matrix)
+
+# 3. Overall Classification Accuracy (Success Rate)
+accuracy <- sum(diag(conf_matrix)) / sum(conf_matrix)
+cat("Holdout Accuracy:", round(accuracy * 100, 2), "%\n")
+
+```
 
 
 
