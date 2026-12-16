@@ -153,5 +153,27 @@ training_texas <- texas |>
   slice_sample(prop = 0.2)
 ```
 
+```{r}
+training <- read.csv("train_model.csv")
+```
+
+```{r}
+library(tidyr)
+training <- training |> drop_na(Q41_grid_B, Q41_grid_K, P24, Q13, Q14, age, income_k, GENDER_2, RACE1)
+
+testglm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + age + income_k + GENDER_2 + RACE1, data = training, family = "binomial")
+
+nullglm <- glm(senate_binary ~ 1, data = training, family = "binomial")
+
+testglm1 <- glm(senate_binary ~ Q14*P24 + Q14*Q13 + Q14*age + Q14*income_k + P24*Q13 + P24*age + P24*income_k + Q13*age + Q13*income_k + age*income_k, data = training, family = "binomial")
+
+
+
+rglm <- step(nullglm, direction = "both", scope = formula(testglm))
+summary(rglm)
+
+fglm <- step(nullglm, direction = "both", scope = formula(testglm1))
+summary(fglm)
+```
 
 
