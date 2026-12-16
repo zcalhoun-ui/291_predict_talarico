@@ -73,6 +73,11 @@ texas <- texas_raw |>
       INCOME == 13 ~ NA_real_
     )
   )
+texas$Q13 <- factor(texas$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
+texas$Q14 <- factor(
+  texas$Q14,
+  levels = c("1", "2", "3", "4", "5", "6"), 
+  labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know")) 
 ```
 
 Plot 1 is a cubic model for probability of vote for Talarico based on family income (thousands of dollars). We chose this modeling method based off of the mean probaility for each income category, which have been plotted in black on the figure. 
@@ -110,17 +115,21 @@ library(ggeffects)
 texas$Q14 <- factor(
   texas$Q14,
   levels = c("1", "2", "3", "4", "5", "6"), 
-  labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know")
-)
+  labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know")) 
+texas$Q13 <- factor(texas$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
+texas$Q41_grid_K<- factor(
+  texas$Q41_grid_K,
+  levels = c("1", "2", "3", "4", "5", "6"), 
+  labels = c("Large Positive Impact", "Small Positive Impact", "No Impact", "Small Negative Impact", "Large Negative", "Don't Know"))
 # built model for graph only, have not evaluated it
-model <- glm(senate_binary ~ Q14, data = texas, family = binomial)
-preds <- ggpredict(model, terms = "Q14")
+model <- glm(senate_binary ~ Q41_grid_K, data = texas, family = binomial)
+preds <- ggpredict(model, terms = "Q41_grid_K")
 # graph showing the probability of success (intend to vote Talarico) for 
 # each opinion on the Texas economy
 plot(preds) +
   labs(
     title = "Predicted Probability of Senate Candidate Talarico",
-    x = "View on Texas Economy Compared to Previous Year",
+    x = "View on Data Centers",
     y = "Predicted Probability (Talarico = 100%)"
   ) + theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
 ```
@@ -147,7 +156,10 @@ plot(preds) +
     y = "Predicted Probability (Talarico = 100%)"
   ) + theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
 ```
+
+
 ```{r}
+# this is the final training set 
 set.seed(514)
 training_texas <- texas |>
   slice_sample(prop = 0.2)
@@ -155,25 +167,213 @@ training_texas <- texas |>
 
 ```{r}
 training <- read.csv("train_model.csv")
+training$Q13 <- factor(training$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
 ```
 
 ```{r}
-library(tidyr)
-training <- training |> drop_na(Q41_grid_B, Q41_grid_K, P24, Q13, Q14, age, income_k, GENDER_2, RACE1)
-
-testglm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + age + income_k + GENDER_2 + RACE1, data = training, family = "binomial")
-
-nullglm <- glm(senate_binary ~ 1, data = training, family = "binomial")
-
-testglm1 <- glm(senate_binary ~ Q14*P24 + Q14*Q13 + Q14*age + Q14*income_k + P24*Q13 + P24*age + P24*income_k + Q13*age + Q13*income_k + age*income_k, data = training, family = "binomial")
-
-
-
-rglm <- step(nullglm, direction = "both", scope = formula(testglm))
-summary(rglm)
-
-fglm <- step(nullglm, direction = "both", scope = formula(testglm1))
-summary(fglm)
+future <- read_csv("predictions_future.csv")
+future$Q13 <- factor(future$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
 ```
+```{r}
+library(dplyr)
+
+create_5fold_splits <- function(data, seed = 514) {
+  set.seed(seed)
+  
+  # 1. Randomly assign each row to 1 of 5 equal groups
+  df_folded <- data %>%
+    mutate(fold = sample(rep(1:5, length.out = n())))
+  
+  # List to store the 5 train/test pairs
+  splits <- list()
+  
+  # 2. Loop through each of the 5 groups
+  for (i in 1:5) {
+    
+    # Isolate the 1/5 group
+    test_group <- df_folded %>% 
+      filter(fold == i)
+    
+    # Use anti_join on caseid to get the remaining 4/5 data
+    train_group <- df_folded %>% 
+      anti_join(test_group, by = "caseid")
+    
+    # Store both dataframes (removing the helper 'fold' column)
+    splits[[paste0("Fold_", i)]] <- list(
+      train = train_group %>% select(-fold),
+      test  = test_group %>% select(-fold)
+    )
+  }
+  
+  return(splits)
+}
+
+# --- Example Usage ---
+my_splits <- create_5fold_splits(training)
+
+# Access the first fold's 4/5 training data and 1/5 test data:
+train_1 <- my_splits$Fold_1$train
+test_1  <- my_splits$Fold_1$test
+```
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(broom)
+
+# Define the exact variables needed so both train and test have complete cases
+model_vars <- c("senate_binary", "Q41_grid_B", "Q41_grid_K", "P24", "Q13", 
+                "Q14", "age", "income_k", "GENDER_2", "RACE1", "EDU")
+
+# Iterate over each fold in my_splits
+cv_results <- lapply(names(my_splits), function(fold_name) {
+  
+  # 1. Extract train and test sets and drop NAs on model variables
+  training <- my_splits[[fold_name]]$train |> drop_na(all_of(model_vars))
+  test     <- my_splits[[fold_name]]$test  |> drop_na(all_of(model_vars))
+  
+  # 2. Fit null and scope models on the 80% training data
+  nullglm <- glm(senate_binary ~ 1, data = training, family = "binomial")
+  
+  testglm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + 
+                   age + income_k + GENDER_2 + RACE1 + EDU, 
+                 data = training, family = "binomial")
+  
+  testglm1 <- glm(senate_binary ~ Q14*P24 + Q14*Q13 + Q14*age + Q14*income_k + Q14*EDU +
+                    P24*Q13 + P24*age + P24*income_k + P24*EDU + Q13*age + Q13*income_k + Q13*EDU +
+                    age*income_k + age*EDU + income_k*EDU, 
+                  data = training, family = "binomial")
+  
+  # 3. Run stepwise AIC selection (trace = 0 keeps console output clean)
+  rglm <- step(nullglm, direction = "both", scope = formula(testglm), trace = 0)
+  fglm <- step(nullglm, direction = "both", scope = formula(testglm1), trace = 0)
+  
+  # 4. Predict on the 20% test set using augment() (type.predict = "response" gives probabilities)
+  rglm_aug <- rglm |> augment(newdata = test, type.predict = "response")
+  fglm_aug <- fglm |> augment(newdata = test, type.predict = "response")
+  
+  # 5. Calculate classification success rate (using a 0.5 probability threshold)
+  rglm_acc <- mean((rglm_aug$.fitted >= 0.5) == rglm_aug$senate_binary)
+  fglm_acc <- mean((fglm_aug$.fitted >= 0.5) == fglm_aug$senate_binary)
+  
+  # Return models, summaries, augmented test data, and accuracy scores
+  list(
+    fold          = fold_name,
+    rglm_model    = rglm,
+    rglm_summary  = summary(rglm),
+    rglm_aug      = rglm_aug,
+    rglm_accuracy = rglm_acc,
+    fglm_model    = fglm,
+    fglm_summary  = summary(fglm),
+    fglm_aug      = fglm_aug,
+    fglm_accuracy = fglm_acc
+  )
+})
+
+# Name the list elements by fold (Fold_1 through Fold_5)
+names(cv_results) <- names(my_splits)
+
+```
+
+```{r}
+# 1. Create a summary table of success rates across all 5 folds
+accuracy_table <- bind_rows(lapply(cv_results, function(x) {
+  tibble(
+    Fold             = x$fold,
+    Main_Effects_Acc = round(x$rglm_accuracy, 4),
+    Interactions_Acc = round(x$fglm_accuracy, 4)
+  )
+}))
+
+# Overall average success rate across the 5 folds
+colMeans(accuracy_table[, c("Main_Effects_Acc", "Interactions_Acc")])
+
+# 2. Inspect individual model summaries or augmented test predictions (e.g., Fold 1)
+cv_results$Fold_1$rglm_summary
+cv_results$Fold_1$fglm_summary
+head(cv_results$Fold_1$rglm_aug)
+
+```
+```{r}
+library(dplyr)
+
+# 1. Extract the selected variable/interaction names from each fold
+# (Swap "rglm_model" for "fglm_model" if using the interaction model)
+selected_terms <- unlist(lapply(cv_results, function(x) {
+  attr(terms(x$rglm_model), "term.labels")
+}))
+
+# 2. Count how many folds each variable appeared in
+stability_table <- tibble(term = selected_terms) |>
+  count(term, name = "appearances") |>
+  mutate(proportion = appearances / length(cv_results)) |>
+  arrange(desc(appearances))
+
+print(stability_table)
+
+# 3. Keep variables that appeared in at least 3 (or 4) out of 5 folds
+stable_vars <- stability_table |>
+  filter(appearances >= 3) |>
+  pull(term)
+
+```
+```{r}
+library(broom)
+library(tidyr)
+
+# 1. Define the demographic controls you always want included
+demographics <- c("age", "RACE1", "GENDER_2", "EDU")
+
+# 2. Combine stable variables with demographics (unique() prevents duplicates if a demographic was also selected)
+all_predictors <- unique(c(stable_vars, demographics))
+
+# 3. Build the final formula
+final_formula <- as.formula(
+  paste("senate_binary ~", paste(all_predictors, collapse = " + "))
+)
+
+
+# 2. Clean your 1000-row dataset on the exact variables used in the final model
+clean_full <- training |> drop_na(all_of(model_vars))
+
+# 3. Fit the final logistic regression model
+final_glm <- glm(final_formula, data = clean_full, family = "binomial")
+
+# 4. View standard summary, odds ratios, and confidence intervals
+summary(final_glm)
+
+# Tidy table with Odds Ratios (exponentiated log-odds)
+tidy(final_glm, conf.int = TRUE, exponentiate = TRUE)
+
+# 5. Evaluate on your 200-row holdout test set using augment()
+final_test_aug <- final_glm |> 
+  augment(newdata = future |> drop_na(all_of(model_vars)), type.predict = "response")
+
+# Final holdout classification success rate
+mean((final_test_aug$.fitted >= 0.5) == final_test_aug$senate_binary)
+
+```
+
+```{r}
+library(kableExtra)
+final.table <- final_glm |> tidy()
+
+final.table |> 
+  kbl(
+    col.names = c("Term", "Coefficient", "Std. Error", "z-value", "P-value"),
+    align = "c",
+    booktabs = TRUE,
+    linesep = "",
+    digits = c(0, 3, 3, 2, 4),
+    caption = "Fitted 1988 Wages Regression Model with Interaction Terms"
+  ) |> 
+  kable_classic(full_width = FALSE, latex_options = c("HOLD_position"))
+```
+
+
+
+
+
+
 
 
