@@ -126,7 +126,32 @@ plot(preds) +
 ```
 
 
-
+```{r}
+library(ggeffects)
+# R had identifed this factor variable as a quantitative variable, so I 
+# re-identified it as a factor, labeled it by the items in the code dictionary
+texas$P24 <- factor(
+  texas$P24,
+  levels = c("1", "2", "3", "4"), 
+  labels = c("Kamala Harris", "Donald Trump", "Someone Else", "Did not vote")
+)
+# built model for graph only, have not evaluated it
+model <- glm(senate_binary ~ P24, data = texas, family = binomial)
+preds <- ggpredict(model, terms = "P24")
+# graph showing the probability of success (intend to vote Talarico) for 
+# each opinion on the Texas economy
+plot(preds) +
+  labs(
+    title = "Predicted Probability of Senate Candidate Talarico",
+    x = "Presidential Vote in 2024",
+    y = "Predicted Probability (Talarico = 100%)"
+  ) + theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
+```
+```{r}
+set.seed(514)
+training_texas <- texas |>
+  slice_sample(prop = 0.2)
+```
 
 
 
