@@ -1,7 +1,8 @@
 ---
 title: "Modeling Texas Senate Race"
-author: "Caylee Bedgood, Zenobia Calhoun"
+author: "Daisy Barnard, Caylee Bedgood, Zenobia Calhoun"
 format: pdf
+bibliography: talarico.bib
 editor: source
 execute:
   error: false
@@ -57,14 +58,152 @@ texas$P24 <- factor(
 )
 ```
 
-## Abstract
+# Abstract
 
-## Introduction
+# Introduction
 
-## Statistical Methods
+In 1993, Texas governor Ann Richards appointed Democratic politician Bob Krueger to serve in the U.S. Senate. Krueger was unseated in a runoff election later that year. The previous senator, whose seat Krueger filled, Lloyd M. Bentson was the last elected Democratic Texan Senator in 1988. Since then, Texas has been widely associated with conservative politics and a Republican-led government. The 2026 midterm elections were highly anticipated, particularly in Texas. The Texas state legislature passed a controversial mid-decade congressional redistricting map, eliminating many Democrat-held seats and strengthening Republican control (@Crewe_Taylor-Robinson_2025). The Senate is a state-wide election; however, these redistricting efforts set the stage for an intense Senate election. The primaries were a hotly contested battle. James Talarico, a Texas state house representative, and Jasmine Crockett, U.S. House Representative whose congressional district was recently gerrymandered, battled for the Democratic nomination. After months of campaigning, Talarico narrowly won against Crockett. Neither Republican incumbent John Cornyn nor Attorney General challenger Ken Paxton won a majority of votes during the primary, triggering a run-off election, where Paxton ultimately won the nomination.
 
-### EDA
+Talarico and Paxton battled over various issues plaguing Texans. Talarico’s campaign targeted government corruption, affordability, health care for all, and improving the unreliable Texas power grid, among other things (@talarico_issues). Paxton’s campaign centered on stricter immigration policies, promoting President Donald Trump’s political agenda, and growing artificial intelligence (@paxton_issues). Paxton highlighted his long-time experience in politics, while Talarico, although a relatively newer politician, cited his progressive work pushed through the Texas government, like a cap on insulin prices. Throughout Paxton’s campaign, allegations of infidelity against his wife of 40 years, who filed for divorce mid-campaign, abuses of power, and an impeachment trial in 2023.
+
+Polling predicted the race between Talarico and Paxton to be narrow. A Democrat has not won a state-wide elected office in Texas since the 1990s. Growing dissatisfaction over President Trump’s administration since taking office in January 2025 may be a factor contributing towards the 2026 midterm election results. The economy and economic status is often cited as a significant factor for voting for Democrats this election cycle. Trump’s 2024 campaign concentrated on improving the economy; however, in the past two years, many Americans have reported being in a worse financial position than before Trump (@economy2026). Additionally, artificial intelligence has become a focus point of great debate. Artificial intelligence is commonly associated with environmental consequences, such as water pollution, warmer temperatures, and increased energy bills linked to the construction of data centers across the country. According to a 2026 study conducted by Johanna Bolaños-Zuñiga and Alberto J. Lamadrid, data centers’ electricity consumption is linked to emissions and a strain on water resources (@datacenters_bolanoszuniga). Many factors can be linked to the election results, like immigration, but we will primarily focus on the economy and artificial intelligence.
+
+In our study, we will look at [polling data](https://texaspolitics.utexas.edu/polling-data-archive)^[October 2026 data converted from a feather file to a .csv] of 1,253 registered Texas voters collected by YouGov in the lead up to the 2026 midterm election. This poll collected information on a variety of issues concerning the election, such as the economy, artificial intelligence, immigration, healthcare access, and more. For our purposes, we will concentrate on the economy, artificial intelligence, political affiliation, and demographic information to answer the question: can we predict likely Talarico voters by their opinions on the Texas economy and artificial intelligence?
+
+
+# Statistical Methods
+
+## EDA
+
 Of all included predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values.
+
+```{r}
+#| include: false
+library(kableExtra)
+
+#voter_data |> count(Party, income) |> group_by(Party) |>
+  #arrange(income) |> kable()
+
+# Tables below used to create the tables
+
+texas |> count(senate_binary, income_k) |>
+  group_by(senate_binary) |>
+  arrange(income_k) |> kable()
+# Done
+texas |> count(senate_binary, Q41_grid_B) |>
+  group_by(senate_binary) |>
+  arrange(Q41_grid_B) |> kable()
+# Done
+texas |> count(senate_binary, Q41_grid_K) |>
+  group_by(senate_binary) |>
+  arrange(Q41_grid_K) |> kable()
+
+texas |> count(senate_binary, P24) |>
+  group_by(senate_binary) |>
+  arrange(P24) |> kable()
+
+texas |> count(senate_binary, RACE1) |>
+  group_by(senate_binary) |>
+  arrange(RACE1) |> kable()
+
+texas |> count(senate_binary, GENDER_2) |>
+  group_by(senate_binary) |>
+  arrange(GENDER_2) |> kable()
+
+texas |> group_by(senate_binary) |>
+  summarize(
+    "Mean Age" = mean(age),
+    "IQR Age" = IQR(age)
+  )
+
+texas |> count(senate_binary, Q14) |>
+  group_by(senate_binary) |>
+  arrange(Q14) |> kable()
+
+texas |> count(senate_binary, Q13) |>
+  group_by(senate_binary) |>
+  arrange(Q13) |> kable()
+
+
+b1 <- c("TX Economy (Paxton/Other)", "TX Economy (Talarico)", "Financial Status (Paxton/Other)", "Financial Status (Talarico)")
+# Much better
+b2 <- c("67 (11.8%)", "3 (0.6%)", "58 (10.2%)", "10 (2.0%)")
+# Somewhat better
+b3 <- c("161 (28.4%)", "13 (2.6%)", "138 (24.3%)", "14 (2.8%)")
+b4 <- c("173 (30.5%)", "57 (11.2%)", "223 (39.3%)", "121 (23.8%)")
+b5 <- c("94 (16.6%)", "172 (33.9%)", "81 (14.3%)", "195 (38,4%)")
+b6 <- c("48 (8.5%)", "257 (50.6%)", "51 (9.0%)", "163 (32.1%)")
+b7 <- c("24 (4.2%)", "6 (1.2%)", "16 (2.8%)", "5 (1.0%)")
+
+btable <- data.frame(b11 = b1, b22 = b2, b33 = b3, b44 = b4, b55 = b5, b66 = b6, b77 = b7)
+
+btable |> 
+  kbl(col.names = c("Voting", "Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't know"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position"))
+
+a1 <- c("Paxton/Other", "Talarico")
+a2 <- c(21, 427)
+a3 <- c(458, 20)
+a4 <- c(6, 9)
+a5 <- c(82, 52)
+
+atable <- data.frame(a11 = a1, a22 = a2, a33 = a3, a44 = a4, a55 = a5)
+
+c1 <- c("Paxton/Other", "Talarico")
+# Most frequent race
+c2 <- c("White (345)", "White (278)")
+# Second most frequent race
+c3 <- c("Hispanic/Latino (140)", "Hispanic/Latino (123)")
+# gender
+c4 <- c("264; 303", "219; 289")
+# Most frequent income
+c5 <- c("120,000-149,000 (64)", "More than $150,000 (84)")
+# Mean age (IQR)
+c6 <- c("50.0 (27.5)", "52.6 (25)")
+
+ctable <- data.frame(c11 = c1, c22 = c2, c33 = c3, c44 = c4, c55 = c5, c66 = c6)
+```
+
+### Table 1: Opinions on TX economy and financial standing over past year
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+# Table for opinions on economy
+btable |> 
+  kbl(col.names = c("Opinions", "Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't know"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position", "scale_down"))
+```
+
+### Table 2: Presidential voter in 2024 election
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+
+atable |> 
+  kbl(col.names = c("Candidate", "Kamala Harris", "Donald Trump", "Someone else", "Did not vote"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position", "scale_down"))
+```
+
+### Table 3: Respondent Demographics
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+ctable |> 
+  kbl(col.names = c("Candidate", "Most frequent race (n)", "2nd most frequent race (n)", "Gender (Male; Female)", "Most frequent income category (n)", "Mean age (IQR)"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position", "scale_down"))
+
+```
+
+### Figure 1: Data Center and Economy Attitude
 
 ```{r}
 #| label: fig-datacenter
@@ -106,7 +245,12 @@ texas |>
   theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
 ```
 
-### Model Selection
+Table 1 describes the responses of participants on the Texas economy and person financial status as compared to the prior year. A greater proportion of Paxton/Other intended voters report that the economy is better and have a better financial status than Talarico voters. Table 2 details the voting history of respondents, where a majority of Talarico supporters voted for Kamala Harris, and a majority of Paxton and other voters voted for Donald Trump. Table 3 describes the demographics of participants, sorted by intended Senate candidate. Finally, Figure 1 compares data center and local economy opinions. Table 1 is visualized in this graph, as well as data center opinions.
+
+
+
+# Model Selection
+
 Our purpose in this investigation was to ensure that our model could successfully predict and differentiate the desired outcome. Evaluating our model on new data separate from that used to build the model can show the strengths of the model outside concerns of over-fitting. Therefore, we first randomly sampled our data at a 1:5 ratio and set aside those 215 observations to cross-validate the final model.
 
 Due to the large number of potential predictors, we decided to use automated stepwise selection, determined by the smallest AIC. Since our main goal is prediction rather than inference, we started the selection from a complete null model, but included various demographic variables among the potential predictors in the full model. Demographic predictors which meaningfully improve prediction will be included in the final model.
@@ -117,23 +261,22 @@ We then ran a second round of stepwise selection across the five subsets using o
 
 Visual inspection of an empirical logit plot for age showed deviation from the ideal line. We formally tested if a quadratic or cubic fit would improve linearity through likelihood ratio tests on the full training set. Since neither alternative produced a statistically significant improvement to fit, we retained the linear age term to maintain parsimony. There were no obvious outliers— no individual point in the model had a cook's distance above 0.125, so we kept all voters in the final model. We evaluated multicollinearity using generalized variance inflation factors. All adjusted $\text{GVIF}^{1/(2 \cdot \text{Df})}$ values were below 1.20, indicating no problematic collinearity among predictors.
 
-We therefore accepted this model as the final model: 
-$$logit(\pi) = \text{Age} + P24 + Q014 + Q013 + (Age)(P24) + \epsilon$$
-We fit this model on the full training set, and then used that fitted model on the unused 20% of the original data set to assess its predictive power. 
+We therefore accepted this model as the final population model: 
+$$logit(\pi(\text{Senate Vote})) = \beta_1\text{Age} + \beta_2P24 + \beta_3Q14 + \beta_4Q13 + \beta_5(Age)(P24) + \epsilon$$
 
+The variables for our model correspond to how they were defined above. We fit this model on the full training set, and then used that fitted model on the unused 20% of the original data set to assess its predictive power. 
 
-## Results
+# Results
 ```{r}
 final_model_all <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24, data = texas)
 summary(final_model_all)
 ```
 
+# Discussion
 
-## Discussion
+# Bibliography
 
-## Bibliography
-
-## Data Analysis Appendix
+# Data Analysis Appendix
 ```{r load and wrangle data}
 library(dplyr)
 library(tidyverse)
