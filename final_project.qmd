@@ -73,7 +73,9 @@ Of all included predictors, only household income had substantial missing values
 #|   - "Local Data Centers"
 #|   - "Local Economy"
 #| layout-ncol: 2
-
+# annotate with n(%) on tables
+# take out one legend
+# pput legend underneath
 library(ggplot2)
 texas |>
   filter(!is.na(Q41_grid_B), !is.na(senate_binary)) |>
@@ -109,17 +111,23 @@ Our purpose in this investigation was to ensure that our model could successfull
 
 Due to the large number of potential predictors, we decided to use automated stepwise selection, determined by the smallest AIC. Since our main goal is prediction rather than inference, we started the selection from a complete null model, but included various demographic variables among the potential predictors in the full model. Demographic predictors which meaningfully improve prediction will be included in the final model.
 
-In order to mitigate the effect of selection instability in automated variable selection, where variables with similar predictive power can be included in or excluded from the final model almost at random, we resampled our training set to run the algorithm multiple times on different subsets of the data. Using a specific seed for reproducibility, we first split the training data into five equal-sized, non-overlapping sections (20% of the full set each). We then created five overlapping subsets by leaving out one fifth at a time (each containing 80% of the training set), and ran the stepwise algorithm on each subset. Only texrms which appeared in three or more of the five resulting models were retained in the final model. 
+In order to mitigate the effect of selection instability in automated variable selection, where variables with similar predictive power can be included in or excluded from the final model almost at random, we resampled our training set to run the algorithm multiple times on different subsets of the data. Using a specific seed for reproducibility, we first split the training data into five equal-sized, non-overlapping sections (20% of the full set each). We then created five overlapping subsets by leaving out one fifth at a time (each containing 80% of the training set), and ran the stepwise algorithm on each subset. Only terms which appeared in two or more of the five resulting models were retained in the final model: Age, the age of the voter in 2026, P24, the voter's choice in the 2024 presidential election, Q014: their perception of the economy in comparison to last year, and Q013, their perception on their own finances in comparison to the last year. 
 
 We then ran a second round of stepwise selection across the five subsets using only the retained terms to look for powerful interactions. An interaction between voter age and voters' choice in the 2024 presidential election was retained in four iterations. Additionally, a model including the interaction explained significantly more variance in the vote prediction than a model with just the main effects of age, presidential choice in 2024, and perceptions of their personal finances and the local economy (likelihood ratio test: $G^2 = 10.01$, $\text{df} = 3$, $p = 0.018$). 
 
 Visual inspection of an empirical logit plot for age showed deviation from the ideal line. We formally tested if a quadratic or cubic fit would improve linearity through likelihood ratio tests on the full training set. Since neither alternative produced a statistically significant improvement to fit, we retained the linear age term to maintain parsimony. There were no obvious outliers— no individual point in the model had a cook's distance above 0.125, so we kept all voters in the final model. We evaluated multicollinearity using generalized variance inflation factors. All adjusted $\text{GVIF}^{1/(2 \cdot \text{Df})}$ values were below 1.20, indicating no problematic collinearity among predictors.
 
-We therefore accepted this model as the final model. 
+We therefore accepted this model as the final model: 
+$$logit(\pi) = \text{Age} + P24 + Q014 + Q013 + (Age)(P24) + \epsilon$$
+We fit this model on the full training set, and then used that fitted model on the unused 20% of the original data set to assess its predictive power. 
 
-The terms chosen for the final model are shown in Table [a table].
 
 ## Results
+```{r}
+final_model_all <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24, data = texas)
+summary(final_model_all)
+```
+
 
 ## Discussion
 
@@ -201,22 +209,21 @@ library(readr)
 set.seed(514)
 predict_texas <- texas |>
   slice_sample(prop = 0.2)
-write_csv(predict_texas, "predictions_future.csv")
 # section remaining 80% for model building
 build_texas <- texas |>
   anti_join(predict_texas, by = "caseid")
-write_csv(predict_texas, "train_model.csv")
 ```
 
 ```{r section building data and run stepwise}
 # we chose to re-run our automated model selection 5 times on different samples of the build_texas data
 # each iteration ran over 4/5 of that selection
-
+# source
 # sets seed for reproducibility
 set.seed(514)
 # ensures that samples are the same each time
+# see note on attribution below this code chunk
 build_texas <- build_texas |>
-  mutate(fold = sample(rep(1:5, length.out = n())))
+  mutate(fold = sample(rep(1:5, each = 860/5), size = 860))
 # each row left out of the other four samples exactly once
 selected_terms <- unlist(lapply(1:5, function(i) {
   sub_train <- build_texas |> filter(fold != i) |> select(-fold)
@@ -230,8 +237,12 @@ selected_terms <- unlist(lapply(1:5, function(i) {
   rglm <- step(null_glm, direction = "both", scope = formula(full_glm), trace = 0)
   attr(terms(rglm), "term.labels")
 }))
- 
+
+
 ```
+This code was inspired by running k-fold cross-validation in R, as outlined by Joachim Stork in "k-fold Cross-Validation in R (Example)." To randomly subset the data in k folds of roughly equal size, Stork recommends:`ind_train <- factor(sample(x = rep(1:k_folds, each = N / k_folds),  # Sample IDs for training data
+                           size = N))`
+
 
 ```{r}
 print(selected_terms)
@@ -406,12 +417,78 @@ main_glm <- glm(
 
 # Check multicollinearity
 vif(main_glm)
+# with interaction
 vif(final_glm)
+```
+
+```{r}
+new_results <- final_glm |> 
+  augment(newdata = predict_texas, type.predict = "response") |>
+  mutate(
+    # Convert probabilities into binary 0/1 predictions using a 0.5 threshold
+    predicted_class = ifelse(.fitted >= 0.5, 1, 0)
+  )
+```
+
+```{r}
+library(knitr)
+library(kableExtra)
+conf_matrix <- table(
+  Actual    = new_results$senate_binary,
+  Predicted = new_results$predicted_class
+)
+new_results |> select(senate_binary, predicted_class) |> table() |> addmargins()
+
+# 3. Overall Classification Accuracy (Success Rate)
+accuracy <- sum(diag(conf_matrix)) / sum(conf_matrix)
+cat("Holdout Accuracy:", round(accuracy * 100, 2), "%\n")
+```
+```{r}
+new_results |>
+  select(senate_binary, predicted_class) |>
+  table() |>
+  addmargins() |>
+  as.data.frame.matrix() |>
+  kable(
+    caption = "Holdout Confusion Matrix (Actual vs. Predicted)",
+    align   = "r"
+  ) |>
+  add_header_above(
+    c("Actual" = 1, "Predicted" = n_distinct(new_results$predicted_class), " " = 1)
+  ) 
 ```
 
 
 
 
+```{r}
+# see text below for attribution
+library(pROC)
+roc_obj <- roc(
+  response  = new_results$senate_binary,
+  predictor = new_results$.fitted,
+  quiet     = TRUE
+)
+
+coords(
+  roc_obj,
+  x     = "best",
+  best.method = "youden",
+  ret   = c("threshold", "sensitivity", "specificity", "accuracy")
+)
+```
+This is an open-source package with documentation for building and comparing different ROC curves. I followed their documentation. The `roc` function builds ROC curves and saves them as ROC object types. The `coords()` function returns the coordinates of the ROC curve which best satisfy the desired condition— in this case, the determinant $\pi$ value where the Youden's index (max(specificities + sensitivities)) is highest.  
+
+```{r}
+plot(
+  roc_obj,
+  main       = "ROC Curve for Infrequent Voter Model (aug_new)",
+  col        = "#1f4e78",
+  lwd        = 2,
+  print.auc  = TRUE,
+  print.thres = "best"
+)
+```
 
 
 
