@@ -66,21 +66,6 @@ texas$P24 <- factor(
 ### EDA
 Of all included predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values.
 
-
-### Model Selection
-Our purpose in this investigation was to ensure that our model could successfully predict and differentiate the desired outcome. Evaluating our model on new data separate from that used to build the model can show the strengths of the model outside concerns of over-fitting. Therefore, we first randomly sampled our data at a 1:5 ratio and set aside those 215 observations to cross-validate the final model.
-
-Due to the large number of potential predictors, we decided to use automated stepwise selection, determined by the smallest AIC. Since our main goal is prediction rather than inference, we started the selection from a complete null model, but included various demographic variables among the potential predictors in the full model. Demographic predictors which meaningfully improve prediction will be included in the final model.
-
-In order to mitigate the effect of selection instability in automated variable selection, where variables with similar predictive power can be included in or excluded from the final model almost at random, we resampled our training set to run the algorithm multiple times on different subsets of the data. Using a specific seed for reproducibility, we first split the training data into five equil-sized, non-overlapping sections (20% of the full set each). We then created five overlapping subsets by leaving out one fifth at a time (each containing 80% of the training set), and ran the stepwise algorithm on each subset. Only terms which appeared in three or more of the five resulting models were retained in the final model. 
-
-The terms chosen for the final model are shown in Table [a table].
-
-
-
-
-
-
 ```{r}
 #| label: fig-datacenter
 #| fig-cap: "Talarico Votes by Trending 2026 Issues"
@@ -119,7 +104,20 @@ texas |>
   theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
 ```
 
+### Model Selection
+Our purpose in this investigation was to ensure that our model could successfully predict and differentiate the desired outcome. Evaluating our model on new data separate from that used to build the model can show the strengths of the model outside concerns of over-fitting. Therefore, we first randomly sampled our data at a 1:5 ratio and set aside those 215 observations to cross-validate the final model.
 
+Due to the large number of potential predictors, we decided to use automated stepwise selection, determined by the smallest AIC. Since our main goal is prediction rather than inference, we started the selection from a complete null model, but included various demographic variables among the potential predictors in the full model. Demographic predictors which meaningfully improve prediction will be included in the final model.
+
+In order to mitigate the effect of selection instability in automated variable selection, where variables with similar predictive power can be included in or excluded from the final model almost at random, we resampled our training set to run the algorithm multiple times on different subsets of the data. Using a specific seed for reproducibility, we first split the training data into five equal-sized, non-overlapping sections (20% of the full set each). We then created five overlapping subsets by leaving out one fifth at a time (each containing 80% of the training set), and ran the stepwise algorithm on each subset. Only texrms which appeared in three or more of the five resulting models were retained in the final model. 
+
+We then ran a second round of stepwise selection across the five subsets using only the retained terms to look for powerful interactions. An interaction between voter age and voters' choice in the 2024 presidential election was retained in four iterations. Additionally, a model including the interaction explained significantly more variance in the vote prediction than a model with just the main effects of age, presidential choice in 2024, and perceptions of their personal finances and the local economy (likelihood ratio test: $G^2 = 10.01$, $\text{df} = 3$, $p = 0.018$). 
+
+Visual inspection of an empirical logit plot for age showed deviation from the ideal line. We formally tested if a quadratic or cubic fit would improve linearity through likelihood ratio tests on the full training set. Since neither alternative produced a statistically significant improvement to fit, we retained the linear age term to maintain parsimony. There were no obvious outliers— no individual point in the model had a cook's distance above 0.125, so we kept all voters in the final model. We evaluated multicollinearity using generalized variance inflation factors. All adjusted $\text{GVIF}^{1/(2 \cdot \text{Df})}$ values were below 1.20, indicating no problematic collinearity among predictors.
+
+We therefore accepted this model as the final model. 
+
+The terms chosen for the final model are shown in Table [a table].
 
 ## Results
 
@@ -255,7 +253,161 @@ final_glm <- glm(final_formula, data = build_texas |> select(-fold), family = "b
 
 summary(final_glm)
 ```
+```{r}
 
+selected_ints <- unlist(lapply(1:5, function(i) {
+  sub_train <- build_texas |> filter(fold != i) |> select(-fold)
+  # stable_vars are the terms which appeared more than twice
+# rewrites those terms as formula in way that could be used whatever they may be
+base_formula <- reformulate(stable_vars, response = "senate_binary")
+# starting model is terms identified from first round of selection
+base_glm <- glm(base_formula, data = build_texas |> select(-fold), family = "binomial")
+
+# writes out interaction terms formulaically
+int_formula <- reformulate(
+  paste0("(", paste(stable_vars, collapse = " + "), ")^2"),
+  response = "senate_binary"
+)
+  
+  b_glm <- glm(base_formula, data = sub_train, family = "binomial")
+  rglm  <- step(
+    b_glm,
+    scope = list(lower = base_formula, upper = int_formula),
+    direction = "both",
+    trace = 0
+  )
+# Keep only the interaction terms (those containing ":")
+  terms_selected <- attr(terms(rglm), "term.labels")
+  grep(":", terms_selected, value = TRUE)
+}))
+
+# Inspect how many folds each interaction appeared in
+int_counts <- table(selected_ints)
+print(sort(int_counts, decreasing = TRUE))
+
+# Retain only interactions appearing in 3+ folds
+int_counts <- table(selected_ints)
+print(sort(int_counts, decreasing = TRUE))
+
+stable_ints <- names(int_counts[int_counts >= 3])
+```
+
+```{r}
+# remove fold column now that finished with term selection
+train_df <- build_texas |> select(-fold)
+
+# main effects only model (age, P24, Q013, Q014)
+base_formula <- reformulate(stable_vars, response = "senate_binary")
+base_glm     <- glm(base_formula, data = train_df, family = "binomial")
+
+# with age:P24 interaction
+int_formula   <- reformulate(c(stable_vars, stable_ints), response = "senate_binary")
+final_int_glm <- glm(int_formula, data = train_df, family = "binomial")
+
+# Compare AIC and run the Likelihood Ratio Test
+AIC(base_glm, final_int_glm)
+anova(base_glm, final_int_glm, test = "Chisq")
+```
+
+1. Divide the range of the explanatory variable into $B$ intervals that contain roughly the same number of observations (typically $B \geq 5$)
+2. Compute the mean value, $x_b$, of the explanatory variable for all observations within that interval
+3. Find the sample proportion and corresponding log-odds of success within each interval $$\log(\widehat{\theta}_b) = \log\left(\frac{\widehat{\pi}_b}{1 - \widehat{\pi}_b}\right), \text{ where } \widehat{\pi}_b = \frac{\# \text{ successes in interval }b}{\# \text{ observations in interval }b}$$
+4. Plot $\log(\widehat{\theta}_b)$ against the mean value of the explanatory variable, $x_b$, for each of the $B$ intervals
+
+```{r}
+senate_binned <- build_texas |> filter(!is.na(age)) |>
+ group_by(age_bin = cut_number(age, n = 10)) |>
+  summarize(n = n(), 
+            mean_age = mean(age),
+            prop_success = sum(senate_binary == 1) / n,  
+            emp_logit    = log(prop_success / (1 - prop_success))
+  )
+s_elp <- senate_binned |>
+  ggplot(aes(x = mean_age, y = emp_logit)) +
+  geom_point(size = 3) +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dashed", color = "gray50") +
+  labs(
+    title = "Empirical Logit Plot: Age vs. Senate Vote (Talarico)",
+    x = "Mean Age per Bin",
+    y = "Empirical Log-Odds"
+  ) +
+  theme_bw()
+
+s_elp
+```
+```{r}
+library(splines)
+# Current linear model
+m_lin  <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24,
+              data = train_df, family = "binomial")
+
+# quadratic age
+m_quad <- glm(senate_binary ~ poly(age, 2) + P24 + Q13 + Q14 + age:P24,
+              data = train_df, family = "binomial")
+# cubic age
+m_cub  <- glm(senate_binary ~ poly(age, 3) + P24 + Q13 + Q14 + age:P24,
+              data = train_df, family = "binomial")
+# splines package model
+m_ns3  <- glm(senate_binary ~ ns(age, df = 3) + P24 + Q13 + Q14 + age:P24,
+              data = train_df, family = "binomial")
+
+# compare AIC 
+AIC(m_lin, m_quad, m_cub, m_ns3)
+
+# formal LRT for nested polynomial models
+anova(m_lin, m_quad, m_cub, test = "Chisq")
+```
+```{r}
+texas_glm <- glm(senate_binary ~ age + P24 + Q13 + Q14 + P24:age, data = build_texas, family = "binomial")
+```
+
+
+
+```{r}
+library(broom)
+# Calculating and plotting deviance residuals for the final model to identify outliers
+texas_glm |> augment() |> ggplot(aes(x = .fitted, y = .resid)) + geom_point() + geom_hline(yintercept = 0, col = "black") + geom_hline(yintercept = c(-2, 2), linetype = "dashed", color = "darkorange") +
+  geom_hline(yintercept = c(-3, 3), linetype = "dotted", color = "red") + theme_bw() + labs(title = "Deviance Residuals for Senate Predictor Model", x = "Fitted Values", y = "Residual Errors")
+```
+
+```{r}
+# Create the case influence data frame
+case_influence <- augment(final_glm) |>
+  mutate(row_id = row_number())
+
+# Filtering the data to view observations with large Cook's distances
+case_influence |> filter(.cooksd > 1)
+cooks_id <- case_influence |>
+  filter(.cooksd > 1) |>
+  select(row_id) |>
+  pull()
+
+# Visualizing Cook's distance with a threshold at 1
+case_influence |>
+  ggplot(aes(x = row_id, y = .cooksd)) +
+  geom_point() +
+  geom_hline(yintercept = 1, col = "red") +
+  labs(
+    title = "Cook's Distance for Senate Predictor Model",
+    x = "Observation Index",
+    y = "Cook's Distance"
+  ) +
+  theme_bw()
+```
+```{r}
+library(car)
+
+# Fit on main effects only
+main_glm <- glm(
+  senate_binary ~ age + P24 + Q13 + Q14,
+  data = build_texas |> select(-fold),
+  family = "binomial"
+)
+
+# Check multicollinearity
+vif(main_glm)
+vif(final_glm)
+```
 
 
 
