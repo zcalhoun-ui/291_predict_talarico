@@ -63,6 +63,23 @@ texas$P24 <- factor(
 
 ## Statistical Methods
 
+### EDA
+Of all included predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values.
+
+
+### Model Selection
+Our purpose in this investigation was to ensure that our model could successfully predict and differentiate the desired outcome. Evaluating our model on new data separate from that used to build the model can show the strengths of the model outside concerns of over-fitting. Therefore, we first randomly sampled our data at a 1:5 ratio and set aside those 215 observations to cross-validate the final model.
+
+Due to the large number of potential predictors, we decided to use automated stepwise selection, determined by the smallest AIC. Since our main goal is prediction rather than inference, we started the selection from a complete null model, but included various demographic variables among the potential predictors in the full model. Demographic predictors which meaningfully improve prediction will be included in the final model.
+
+In order to mitigate the effect of selection instability in automated variable selection, where variables with similar predictive power can be included in or excluded from the final model almost at random, we resampled our training set to run the algorithm multiple times on different subsets of the data. Using a specific seed for reproducibility, we first split the training data into five equil-sized, non-overlapping sections (20% of the full set each). We then created five overlapping subsets by leaving out one fifth at a time (each containing 80% of the training set), and ran the stepwise algorithm on each subset. Only terms which appeared in three or more of the five resulting models were retained in the final model. 
+
+The terms chosen for the final model are shown in Table [a table].
+
+
+
+
+
 
 ```{r}
 #| label: fig-datacenter
@@ -111,7 +128,7 @@ texas |>
 ## Bibliography
 
 ## Data Analysis Appendix
-```{r}
+```{r load and wrangle data}
 library(dplyr)
 library(tidyverse)
 texas_raw <- read_csv("output.csv")
@@ -159,8 +176,28 @@ texas$P24 <- factor(
 )
 ```
 
+```{r check na of individual predictors}
+predictors <- c("Q41_grid_B", "Q41_grid_K", "P24", "Q13", 
+                "Q14", "age", "income_k", "GENDER_2", "RACE1", "EDU")
+texas |>
+  summarise(across(all_of(predictors), ~ mean(is.na(.)))) |>
+  pivot_longer(everything(), names_to = "predictor", values_to = "prop_na") |>
+  arrange(desc(prop_na))
 
-```{r}
+texas |>
+  filter(!is.na(senate_binary)) |>
+  mutate(income_missing = is.na(income_k)) |>
+  with(chisq.test(table(income_missing, senate_binary)))
+
+# filter data to remove na income_k values before splitting data
+texas <- texas |>
+  filter(!is.na(income_k))
+```
+
+
+
+
+```{r section final training}
 library(readr)
 # sectioning off final training set
 set.seed(514)
@@ -173,147 +210,56 @@ build_texas <- texas |>
 write_csv(predict_texas, "train_model.csv")
 ```
 
-```{r}
-library(dplyr)
-library(tidyr)
-library(broom)
-
+```{r section building data and run stepwise}
 # we chose to re-run our automated model selection 5 times on different samples of the build_texas data
 # each iteration ran over 4/5 of that selection
-# to be more efficient, we used a for loop
 
-# Define the exact variables considered by automated selection process 
-model_vars <- c("senate_binary", "Q41_grid_B", "Q41_grid_K", "P24", "Q13", 
-                "Q14", "age", "income_k", "GENDER_2", "RACE1", "EDU")
-
-# Iterate over each fold in my_splits
-split_results <- lapply(names(my_splits), function(fold_name) {
+# sets seed for reproducibility
+set.seed(514)
+# ensures that samples are the same each time
+build_texas <- build_texas |>
+  mutate(fold = sample(rep(1:5, length.out = n())))
+# each row left out of the other four samples exactly once
+selected_terms <- unlist(lapply(1:5, function(i) {
+  sub_train <- build_texas |> filter(fold != i) |> select(-fold)
+# define null model
+  null_glm <- glm(senate_binary ~ 1, data = sub_train, family = "binomial")
+# include potential predictors
+  full_glm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + 
+                    age + income_k + GENDER_2 + RACE1 + EDU,
+                  data = sub_train, family = "binomial")
   
-  # 1. Extract train and test sets and drop NAs on model variables
-  training <- my_splits[[fold_name]]$train |> drop_na(all_of(model_vars))
-  test     <- my_splits[[fold_name]]$test  |> drop_na(all_of(model_vars))
-  
-  # fit null to include demographic variables
-  nullglm <- glm(senate_binary ~ 1, data = training, family = "binomial")
-  # fit full model with all potential characteristics
-  testglm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + 
-                   age + income_k + GENDER_2 + RACE1 + EDU, 
-                 data = training, family = "binomial")
-  
-  testglm1 <- glm(senate_binary ~ Q14*P24 + Q14*Q13 + Q14*age + Q14*income_k + Q14*EDU +
-                    P24*Q13 + P24*age + P24*income_k + P24*EDU + Q13*age + Q13*income_k + Q13*EDU +
-                    age*income_k + age*EDU + income_k*EDU, 
-                  data = training, family = "binomial")
-  
-  # 3. Run stepwise AIC selection (trace = 0 keeps console output clean)
-  rglm <- step(nullglm, direction = "both", scope = formula(testglm), trace = 0)
-  fglm <- step(nullglm, direction = "both", scope = formula(testglm1), trace = 0)
-  
-  # 4. Predict on the 20% test set using augment() (type.predict = "response" gives probabilities)
-  rglm_aug <- rglm |> augment(newdata = test, type.predict = "response")
-  fglm_aug <- fglm |> augment(newdata = test, type.predict = "response")
-  
-  # 5. Calculate classification success rate (using a 0.5 probability threshold)
-  rglm_acc <- mean((rglm_aug$.fitted >= 0.5) == rglm_aug$senate_binary)
-  fglm_acc <- mean((fglm_aug$.fitted >= 0.5) == fglm_aug$senate_binary)
-  
-  # Return models, summaries, augmented test data, and accuracy scores
-  list(
-    fold          = fold_name,
-    rglm_model    = rglm,
-    rglm_summary  = summary(rglm),
-    rglm_aug      = rglm_aug,
-    rglm_accuracy = rglm_acc,
-    fglm_model    = fglm,
-    fglm_summary  = summary(fglm),
-    fglm_aug      = fglm_aug,
-    fglm_accuracy = fglm_acc
-  )
-})
-
-# Name the list elements by fold (Fold_1 through Fold_5)
-names(cv_results) <- names(my_splits)
-
-```
-
-```{r}
-# 1. Create a summary table of success rates across all 5 folds
-accuracy_table <- bind_rows(lapply(cv_results, function(x) {
-  tibble(
-    Fold             = x$fold,
-    Main_Effects_Acc = round(x$rglm_accuracy, 4),
-    Interactions_Acc = round(x$fglm_accuracy, 4)
-  )
+  rglm <- step(null_glm, direction = "both", scope = formula(full_glm), trace = 0)
+  attr(terms(rglm), "term.labels")
 }))
-
-# Overall average success rate across the 5 folds
-colMeans(accuracy_table[, c("Main_Effects_Acc", "Interactions_Acc")])
-
-# 2. Inspect individual model summaries or augmented test predictions (e.g., Fold 1)
-cv_results$Fold_1$rglm_summary
-cv_results$Fold_1$fglm_summary
-head(cv_results$Fold_1$rglm_aug)
-
+ 
 ```
+
 ```{r}
-library(dplyr)
-
-# 1. Extract the selected variable/interaction names from each fold
-# (Swap "rglm_model" for "fglm_model" if using the interaction model)
-selected_terms <- unlist(lapply(cv_results, function(x) {
-  attr(terms(x$rglm_model), "term.labels")
-}))
-
-# 2. Count how many folds each variable appeared in
-stability_table <- tibble(term = selected_terms) |>
-  count(term, name = "appearances") |>
-  mutate(proportion = appearances / length(cv_results)) |>
-  arrange(desc(appearances))
-
-print(stability_table)
-
-# 3. Keep variables that appeared in at least 3 (or 4) out of 5 folds
-stable_vars <- stability_table |>
-  filter(appearances >= 3) |>
-  pull(term)
-
+print(selected_terms)
 ```
+
 ```{r}
-library(broom)
-library(tidyr)
+# Count appearances across the 5 folds
+term_counts <- table(selected_terms)
 
-# 1. Define the demographic controls you always want included
-demographics <- c("age", "RACE1", "GENDER_2", "EDU")
+# Inspect the counts (great for checking/reporting)
+print(sort(term_counts, decreasing = TRUE))
 
-# 2. Combine stable variables with demographics (unique() prevents duplicates if a demographic was also selected)
-all_predictors <- unique(c(stable_vars, demographics))
+# Keep only terms selected in 3 or more folds
+stable_vars <- names(term_counts[term_counts >= 2])
 
-# 3. Build the final formula
-final_formula <- as.formula(
-  paste("senate_binary ~", paste(all_predictors, collapse = " + "))
-)
+# Build and fit the final model on all of build_texas
+final_formula <- reformulate(stable_vars, response = "senate_binary")
+final_glm <- glm(final_formula, data = build_texas |> select(-fold), family = "binomial")
 
-
-# 2. Clean your 1000-row dataset on the exact variables used in the final model
-clean_full <- training |> drop_na(all_of(model_vars))
-
-# 3. Fit the final logistic regression model
-final_glm <- glm(final_formula, data = clean_full, family = "binomial")
-
-# 4. View standard summary, odds ratios, and confidence intervals
 summary(final_glm)
-
-# Tidy table with Odds Ratios (exponentiated log-odds)
-tidy(final_glm, conf.int = TRUE, exponentiate = TRUE)
-
-# 5. Evaluate on your 200-row holdout test set using augment()
-final_test_aug <- final_glm |> 
-  augment(newdata = future |> drop_na(all_of(model_vars)), type.predict = "response")
-
-# Final holdout classification success rate
-mean((final_test_aug$.fitted >= 0.5) == final_test_aug$senate_binary)
-
 ```
+
+
+
+
+
 
 
 
