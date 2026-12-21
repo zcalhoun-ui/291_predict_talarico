@@ -1,0 +1,319 @@
+---
+title: "Modeling Texas Senate Race"
+author: "Caylee Bedgood, Zenobia Calhoun"
+format: pdf
+editor: source
+execute:
+  error: false
+  warning: false
+  message: false
+  echo: false
+---
+
+```{r}
+library(dplyr)
+library(tidyverse)
+texas_raw <- read_csv("output.csv")
+# initial data processing, may change based on feedback on project proposal! 
+# We are filtering the senator choice to be binary, Talarico = 1 (Success), 
+# any other choices = 0 (Failure)
+# because this came from a SAV file, all of the categories are coded as numbers. 
+#We have the data dictionary with what each number is code for, so I know that 
+# Talarico's code is 2
+texas <- texas_raw |>
+  mutate(senate_binary = ifelse(Q21A == 2, 1, 0)) |>
+  # created age variable by subtracting birth year from year of data collection
+  mutate(age = 2026 - birthyr) |>
+  # turned income into quantitative variable using median of income brackets 
+  # in code dictionary, prefer not to say coded as NA
+  mutate(
+    income_k = case_when(
+      INCOME == 1  ~ 5,
+      INCOME == 2  ~ 15,
+      INCOME == 3  ~ 25,
+      INCOME == 4  ~ 35,
+      INCOME == 5  ~ 45,
+      INCOME == 6  ~ 55,
+      INCOME == 7  ~ 65,
+      INCOME == 8  ~ 75,
+      INCOME == 9  ~ 90,
+      INCOME == 10 ~ 110,
+      INCOME == 11 ~ 135,
+      INCOME == 12 ~ 175,
+      INCOME == 13 ~ NA_real_
+    )
+  )
+texas$Q13 <- factor(texas$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
+texas$Q14 <- factor(
+  texas$Q14,
+  levels = c("1", "2", "3", "4", "5", "6"), 
+  labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know")) 
+texas$Q41_grid_B <- factor(texas$Q41_grid_B, levels = c("1", "2", "3", "4", "5","6"), labels = c("Large Positive", "Small Positive", "No Impact", "Small Negative", "Large Negative", "Don't Know"))
+texas$Q41_grid_K <- factor(texas$Q41_grid_K, levels = c("1", "2", "3", "4", "5","6"), labels = c("Large Positive", "Small Positive", "No Impact", "Small Negative", "Large Negative", "Don't Know"))
+texas$P24 <- factor(
+  texas$P24,
+  levels = c("1", "2", "3", "4"), 
+  labels = c("Kamala Harris", "Donald Trump", "Someone Else", "Did not vote")
+)
+```
+
+## Abstract
+
+## Introduction
+
+## Statistical Methods
+
+
+```{r}
+#| label: fig-datacenter
+#| fig-cap: "Talarico Votes by Trending 2026 Issues"
+#| fig-subcap:
+#|   - "Local Data Centers"
+#|   - "Local Economy"
+#| layout-ncol: 2
+
+library(ggplot2)
+texas |>
+  filter(!is.na(Q41_grid_B), !is.na(senate_binary)) |>
+  mutate(senate_binary = if_else(senate_binary == 1, "Talarico", "Any other response")) |>
+  ggplot(aes(x = Q41_grid_B, fill = senate_binary)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(values = c("Any other response" = "darkred", "Talarico" = "darkblue")) +
+  labs(
+    title = "Talarico Votes by Data Center Attitude",
+    x = "Data Centers' Impact on Local Economy",
+    y = "Percentage of Respondents",
+    fill = "Vote"
+  ) +
+  theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+texas |>
+  filter(!is.na(Q14), !is.na(senate_binary)) |>
+  mutate(senate_binary = if_else(senate_binary == 1, "Talarico", "Any other response")) |>
+  ggplot(aes(x = Q14, fill = senate_binary)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(values = c("Any other response" = "darkred", "Talarico" = "darkblue")) +
+  labs(
+    title = "Talarico Votes by Economy Attitude",
+    x = "Local Economy Versus One Year Ago",
+    y = "Percentage of Respondents",
+    fill = "Vote"
+  ) +
+  theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
+```
+
+
+
+## Results
+
+## Discussion
+
+## Bibliography
+
+## Data Analysis Appendix
+```{r}
+library(dplyr)
+library(tidyverse)
+texas_raw <- read_csv("output.csv")
+# initial data processing, may change based on feedback on project proposal! 
+# We are filtering the senator choice to be binary, Talarico = 1 (Success), 
+# any other choices = 0 (Failure)
+# because this came from a SAV file, all of the categories are coded as numbers. 
+#We have the data dictionary with what each number is code for, so I know that 
+# Talarico's code is 2
+texas <- texas_raw |>
+  mutate(senate_binary = ifelse(Q21A == 2, 1, 0)) |>
+  # created age variable by subtracting birth year from year of data collection
+  mutate(age = 2026 - birthyr) |>
+  # turned income into quantitative variable using median of income brackets 
+  # in code dictionary, prefer not to say coded as NA
+  mutate(
+    income_k = case_when(
+      INCOME == 1  ~ 5,
+      INCOME == 2  ~ 15,
+      INCOME == 3  ~ 25,
+      INCOME == 4  ~ 35,
+      INCOME == 5  ~ 45,
+      INCOME == 6  ~ 55,
+      INCOME == 7  ~ 65,
+      INCOME == 8  ~ 75,
+      INCOME == 9  ~ 90,
+      INCOME == 10 ~ 110,
+      INCOME == 11 ~ 135,
+      INCOME == 12 ~ 175,
+      INCOME == 13 ~ NA_real_
+    )
+  )
+# rename final model operators
+texas$Q13 <- factor(texas$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
+texas$Q14 <- factor(
+  texas$Q14,
+  levels = c("1", "2", "3", "4", "5", "6"), 
+  labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know")) 
+texas$Q41_grid_B <- factor(texas$Q41_grid_B, levels = c("1", "2", "3", "4", "5","6"), labels = c("Large Positive", "Small Positive", "No Impact", "Small Negative", "Large Negative", "Don't Know"))
+texas$Q41_grid_K <- factor(texas$Q41_grid_K, levels = c("1", "2", "3", "4", "5","6"), labels = c("Large Positive", "Small Positive", "No Impact", "Small Negative", "Large Negative", "Don't Know"))
+texas$P24 <- factor(
+  texas$P24,
+  levels = c("1", "2", "3", "4"), 
+  labels = c("Kamala Harris", "Donald Trump", "Someone Else", "Did not vote")
+)
+```
+
+
+```{r}
+library(readr)
+# sectioning off final training set
+set.seed(514)
+predict_texas <- texas |>
+  slice_sample(prop = 0.2)
+write_csv(predict_texas, "predictions_future.csv")
+# section remaining 80% for model building
+build_texas <- texas |>
+  anti_join(predict_texas, by = "caseid")
+write_csv(predict_texas, "train_model.csv")
+```
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(broom)
+
+# we chose to re-run our automated model selection 5 times on different samples of the build_texas data
+# each iteration ran over 4/5 of that selection
+# to be more efficient, we used a for loop
+
+# Define the exact variables considered by automated selection process 
+model_vars <- c("senate_binary", "Q41_grid_B", "Q41_grid_K", "P24", "Q13", 
+                "Q14", "age", "income_k", "GENDER_2", "RACE1", "EDU")
+
+# Iterate over each fold in my_splits
+split_results <- lapply(names(my_splits), function(fold_name) {
+  
+  # 1. Extract train and test sets and drop NAs on model variables
+  training <- my_splits[[fold_name]]$train |> drop_na(all_of(model_vars))
+  test     <- my_splits[[fold_name]]$test  |> drop_na(all_of(model_vars))
+  
+  # fit null to include demographic variables
+  nullglm <- glm(senate_binary ~ 1, data = training, family = "binomial")
+  # fit full model with all potential characteristics
+  testglm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + 
+                   age + income_k + GENDER_2 + RACE1 + EDU, 
+                 data = training, family = "binomial")
+  
+  testglm1 <- glm(senate_binary ~ Q14*P24 + Q14*Q13 + Q14*age + Q14*income_k + Q14*EDU +
+                    P24*Q13 + P24*age + P24*income_k + P24*EDU + Q13*age + Q13*income_k + Q13*EDU +
+                    age*income_k + age*EDU + income_k*EDU, 
+                  data = training, family = "binomial")
+  
+  # 3. Run stepwise AIC selection (trace = 0 keeps console output clean)
+  rglm <- step(nullglm, direction = "both", scope = formula(testglm), trace = 0)
+  fglm <- step(nullglm, direction = "both", scope = formula(testglm1), trace = 0)
+  
+  # 4. Predict on the 20% test set using augment() (type.predict = "response" gives probabilities)
+  rglm_aug <- rglm |> augment(newdata = test, type.predict = "response")
+  fglm_aug <- fglm |> augment(newdata = test, type.predict = "response")
+  
+  # 5. Calculate classification success rate (using a 0.5 probability threshold)
+  rglm_acc <- mean((rglm_aug$.fitted >= 0.5) == rglm_aug$senate_binary)
+  fglm_acc <- mean((fglm_aug$.fitted >= 0.5) == fglm_aug$senate_binary)
+  
+  # Return models, summaries, augmented test data, and accuracy scores
+  list(
+    fold          = fold_name,
+    rglm_model    = rglm,
+    rglm_summary  = summary(rglm),
+    rglm_aug      = rglm_aug,
+    rglm_accuracy = rglm_acc,
+    fglm_model    = fglm,
+    fglm_summary  = summary(fglm),
+    fglm_aug      = fglm_aug,
+    fglm_accuracy = fglm_acc
+  )
+})
+
+# Name the list elements by fold (Fold_1 through Fold_5)
+names(cv_results) <- names(my_splits)
+
+```
+
+```{r}
+# 1. Create a summary table of success rates across all 5 folds
+accuracy_table <- bind_rows(lapply(cv_results, function(x) {
+  tibble(
+    Fold             = x$fold,
+    Main_Effects_Acc = round(x$rglm_accuracy, 4),
+    Interactions_Acc = round(x$fglm_accuracy, 4)
+  )
+}))
+
+# Overall average success rate across the 5 folds
+colMeans(accuracy_table[, c("Main_Effects_Acc", "Interactions_Acc")])
+
+# 2. Inspect individual model summaries or augmented test predictions (e.g., Fold 1)
+cv_results$Fold_1$rglm_summary
+cv_results$Fold_1$fglm_summary
+head(cv_results$Fold_1$rglm_aug)
+
+```
+```{r}
+library(dplyr)
+
+# 1. Extract the selected variable/interaction names from each fold
+# (Swap "rglm_model" for "fglm_model" if using the interaction model)
+selected_terms <- unlist(lapply(cv_results, function(x) {
+  attr(terms(x$rglm_model), "term.labels")
+}))
+
+# 2. Count how many folds each variable appeared in
+stability_table <- tibble(term = selected_terms) |>
+  count(term, name = "appearances") |>
+  mutate(proportion = appearances / length(cv_results)) |>
+  arrange(desc(appearances))
+
+print(stability_table)
+
+# 3. Keep variables that appeared in at least 3 (or 4) out of 5 folds
+stable_vars <- stability_table |>
+  filter(appearances >= 3) |>
+  pull(term)
+
+```
+```{r}
+library(broom)
+library(tidyr)
+
+# 1. Define the demographic controls you always want included
+demographics <- c("age", "RACE1", "GENDER_2", "EDU")
+
+# 2. Combine stable variables with demographics (unique() prevents duplicates if a demographic was also selected)
+all_predictors <- unique(c(stable_vars, demographics))
+
+# 3. Build the final formula
+final_formula <- as.formula(
+  paste("senate_binary ~", paste(all_predictors, collapse = " + "))
+)
+
+
+# 2. Clean your 1000-row dataset on the exact variables used in the final model
+clean_full <- training |> drop_na(all_of(model_vars))
+
+# 3. Fit the final logistic regression model
+final_glm <- glm(final_formula, data = clean_full, family = "binomial")
+
+# 4. View standard summary, odds ratios, and confidence intervals
+summary(final_glm)
+
+# Tidy table with Odds Ratios (exponentiated log-odds)
+tidy(final_glm, conf.int = TRUE, exponentiate = TRUE)
+
+# 5. Evaluate on your 200-row holdout test set using augment()
+final_test_aug <- final_glm |> 
+  augment(newdata = future |> drop_na(all_of(model_vars)), type.predict = "response")
+
+# Final holdout classification success rate
+mean((final_test_aug$.fitted >= 0.5) == final_test_aug$senate_binary)
+
+```
+
+
+

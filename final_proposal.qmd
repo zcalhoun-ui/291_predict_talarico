@@ -174,6 +174,7 @@ training$Q13 <- factor(training$Q13, levels = c("1", "2", "3", "4", "5","6"), la
 future <- read_csv("predictions_future.csv")
 future$Q13 <- factor(future$Q13, levels = c("1", "2", "3", "4", "5","6"), labels = c("Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't Know"))
 ```
+
 ```{r}
 library(dplyr)
 
@@ -207,13 +208,6 @@ create_5fold_splits <- function(data, seed = 514) {
   
   return(splits)
 }
-
-# --- Example Usage ---
-my_splits <- create_5fold_splits(training)
-
-# Access the first fold's 4/5 training data and 1/5 test data:
-train_1 <- my_splits$Fold_1$train
-test_1  <- my_splits$Fold_1$test
 ```
 
 ```{r}
