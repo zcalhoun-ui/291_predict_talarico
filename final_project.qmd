@@ -14,6 +14,7 @@ execute:
 ```{r}
 library(dplyr)
 library(tidyverse)
+library(broom)
 texas_raw <- read_csv("output.csv")
 # initial data processing, may change based on feedback on project proposal! 
 # We are filtering the senator choice to be binary, Talarico = 1 (Success), 
@@ -56,15 +57,18 @@ texas$P24 <- factor(
   levels = c("1", "2", "3", "4"), 
   labels = c("Kamala Harris", "Donald Trump", "Someone Else", "Did not vote")
 )
+texas <- texas |>
+  filter(!is.na(income_k))
 ```
 
 # Abstract
+During the Texas midterm election race of 2026, YouGov conducted a survey from September 25 to October 5th on the political opinions of voters, and their chosen senate candidate. The senator-elect, James Talarico, was the winning pick—but why? We tested the predictive power of contemporary political opinions on voter decision through multiple logistic regression, with the response variable being the probability of the voter casting their ballot for Talarico. We split our original data set (n = 1200) into 4:1 sets (all N/A variables removed from the data sets). We further split the 80% set into five folds, each containing 60% of the original full data, and ran stepwise selection with an AIC determinant on each of them— terms and interactions which appeared in multiple iterations were included in the final model. Running the model on new data set aside at the start of analysis revealed 89% accuracy (sensitivity 92.3%, specificity: 86.5%). Our final model, fitted on the full set, found that the strongest predictors of a vote for Talarico were voter age, presidential vote in 2024, perception of the local Texas economy, and perception of personal economic growth. 
 
 # Introduction
 
 In 1993, Texas governor Ann Richards appointed Democratic politician Bob Krueger to serve in the U.S. Senate. Krueger was unseated in a runoff election later that year. The previous senator, whose seat Krueger filled, Lloyd M. Bentson was the last elected Democratic Texan Senator in 1988. Since then, Texas has been widely associated with conservative politics and a Republican-led government. The 2026 midterm elections were highly anticipated, particularly in Texas. The Texas state legislature passed a controversial mid-decade congressional redistricting map, eliminating many Democrat-held seats and strengthening Republican control (@Crewe_Taylor-Robinson_2025). The Senate is a state-wide election; however, these redistricting efforts set the stage for an intense Senate election. The primaries were a hotly contested battle. James Talarico, a Texas state house representative, and Jasmine Crockett, U.S. House Representative whose congressional district was recently gerrymandered, battled for the Democratic nomination. After months of campaigning, Talarico narrowly won against Crockett. Neither Republican incumbent John Cornyn nor Attorney General challenger Ken Paxton won a majority of votes during the primary, triggering a run-off election, where Paxton ultimately won the nomination.
 
-Talarico and Paxton battled over various issues plaguing Texans. Talarico’s campaign targeted government corruption, affordability, health care for all, and improving the unreliable Texas power grid, among other things (@talarico_issues). Paxton’s campaign centered on stricter immigration policies, promoting President Donald Trump’s political agenda, and growing artificial intelligence (@paxton_issues). Paxton highlighted his long-time experience in politics, while Talarico, although a relatively newer politician, cited his progressive work pushed through the Texas government, like a cap on insulin prices. Throughout Paxton’s campaign, allegations of infidelity against his wife of 40 years, who filed for divorce mid-campaign, abuses of power, and an impeachment trial in 2023.
+Talarico and Paxton battled over various issues plaguing Texans. Talarico’s campaign targeted government corruption, affordability, health care for all, and improving the unreliable Texas power grid, among other things (@talarico_issues). Paxton’s campaign centered on stricter immigration policies, promoting President Donald Trump’s political agenda, and growing artificial intelligence (@paxton_issues). Paxton highlighted his long-time experience in politics, while Talarico, although a relatively newer politician, cited his progressive work pushed through the Texas government, like a cap on insulin prices. Throughout Paxton’s campaign, allegations of infidelity against his wife of 40 years, who filed for divorce mid-campaign, abuses of power, and an impeachment trial in 2023 followed him.
 
 Polling predicted the race between Talarico and Paxton to be narrow. A Democrat has not won a state-wide elected office in Texas since the 1990s. Growing dissatisfaction over President Trump’s administration since taking office in January 2025 may be a factor contributing towards the 2026 midterm election results. The economy and economic status is often cited as a significant factor for voting for Democrats this election cycle. Trump’s 2024 campaign concentrated on improving the economy; however, in the past two years, many Americans have reported being in a worse financial position than before Trump (@economy2026). Additionally, artificial intelligence has become a focus point of great debate. Artificial intelligence is commonly associated with environmental consequences, such as water pollution, warmer temperatures, and increased energy bills linked to the construction of data centers across the country. According to a 2026 study conducted by Johanna Bolaños-Zuñiga and Alberto J. Lamadrid, data centers’ electricity consumption is linked to emissions and a strain on water resources (@datacenters_bolanoszuniga). Many factors can be linked to the election results, like immigration, but we will primarily focus on the economy and artificial intelligence.
 
@@ -75,7 +79,9 @@ In our study, we will look at [polling data](https://texaspolitics.utexas.edu/po
 
 ## EDA
 
-Of all included predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values.
+While the original data collection ammassed 1253 registered Texas voters, our starting file had 1200 observations. Of all investigated predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values.
+
+Table 1 describes the responses of participants on the Texas economy and person financial status as compared to the prior year. A greater proportion of Paxton/Other intended voters report that the economy is better and have a better financial status, in comparison to Talarico voters. Table 2 details the voting history of respondents, where a majority of Talarico supporters voted for Kamala Harris, and a majority of Paxton and other voters voted for Donald Trump. Table 3 describes the demographics of participants, sorted by intended Senate candidate. Finally, Figure 1 compares the proportion of senate votes for data center and local economy opinions. Table 1 is visualized in this graph, as well as data center opinions.
 
 ```{r}
 #| include: false
@@ -203,50 +209,82 @@ ctable |>
 
 ```
 
-### Figure 1: Data Center and Economy Attitude
+### Figure 1: Talarico Votes by Trending 2026 Issues
 
 ```{r}
-#| label: fig-datacenter
-#| fig-cap: "Talarico Votes by Trending 2026 Issues"
-#| fig-subcap:
-#|   - "Local Data Centers"
-#|   - "Local Economy"
-#| layout-ncol: 2
-# annotate with n(%) on tables
-# take out one legend
-# pput legend underneath
-library(ggplot2)
-texas |>
+#| fig-width: 10
+#| fig-height: 4.5
+library(patchwork)
+
+# data center attitude
+p1_data <- texas |>
   filter(!is.na(Q41_grid_B), !is.na(senate_binary)) |>
   mutate(senate_binary = if_else(senate_binary == 1, "Talarico", "Any other response")) |>
-  ggplot(aes(x = Q41_grid_B, fill = senate_binary)) +
-  geom_bar(position = "fill") +
+  count(Q41_grid_B, senate_binary) |>
+  group_by(Q41_grid_B) |>
+  # calculate frequencies and proportion for each column
+  mutate(
+    pct = n / sum(n) * 100,
+    label = paste0(n, " (", round(pct, 1), "%)")
+  ) |>
+  ungroup()
+
+p1 <- ggplot(p1_data, aes(x = Q41_grid_B, y = n, fill = senate_binary)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = label),
+    position = position_fill(vjust = 0.5),
+    color = "white",
+    size = 2.5
+  ) +
   scale_fill_manual(values = c("Any other response" = "darkred", "Talarico" = "darkblue")) +
+  scale_y_continuous(labels = scales::percent_format()) +
   labs(
     title = "Talarico Votes by Data Center Attitude",
     x = "Data Centers' Impact on Local Economy",
     y = "Percentage of Respondents",
     fill = "Vote"
   ) +
-  theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
 
-texas |>
+# economy attitude
+p2_data <- texas |>
   filter(!is.na(Q14), !is.na(senate_binary)) |>
   mutate(senate_binary = if_else(senate_binary == 1, "Talarico", "Any other response")) |>
-  ggplot(aes(x = Q14, fill = senate_binary)) +
-  geom_bar(position = "fill") +
+  count(Q14, senate_binary) |>
+  group_by(Q14) |>
+    # calculate frequencies and proportion for each column
+  mutate(
+    pct = n / sum(n) * 100,
+    label = paste0(n, " (", round(pct, 1), "%)")
+  ) |>
+  ungroup()
+
+p2 <- ggplot(p2_data, aes(x = Q14, y = n, fill = senate_binary)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = label),
+    position = position_fill(vjust = 0.5),
+    color = "white",
+    size = 2.5
+  ) +
   scale_fill_manual(values = c("Any other response" = "darkred", "Talarico" = "darkblue")) +
+  scale_y_continuous(labels = scales::percent_format()) +
   labs(
     title = "Talarico Votes by Economy Attitude",
     x = "Local Economy Versus One Year Ago",
     y = "Percentage of Respondents",
     fill = "Vote"
   ) +
-  theme_bw() + theme(axis.text.x = element_text(angle = 20, hjust = 1))
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+# Combine with shared legend underneath
+(p1 + p2) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
 ```
-
-Table 1 describes the responses of participants on the Texas economy and person financial status as compared to the prior year. A greater proportion of Paxton/Other intended voters report that the economy is better and have a better financial status than Talarico voters. Table 2 details the voting history of respondents, where a majority of Talarico supporters voted for Kamala Harris, and a majority of Paxton and other voters voted for Donald Trump. Table 3 describes the demographics of participants, sorted by intended Senate candidate. Finally, Figure 1 compares data center and local economy opinions. Table 1 is visualized in this graph, as well as data center opinions.
-
 
 
 # Model Selection
@@ -262,21 +300,146 @@ We then ran a second round of stepwise selection across the five subsets using o
 Visual inspection of an empirical logit plot for age showed deviation from the ideal line. We formally tested if a quadratic or cubic fit would improve linearity through likelihood ratio tests on the full training set. Since neither alternative produced a statistically significant improvement to fit, we retained the linear age term to maintain parsimony. There were no obvious outliers— no individual point in the model had a cook's distance above 0.125, so we kept all voters in the final model. We evaluated multicollinearity using generalized variance inflation factors. All adjusted $\text{GVIF}^{1/(2 \cdot \text{Df})}$ values were below 1.20, indicating no problematic collinearity among predictors.
 
 We therefore accepted this model as the final population model: 
-$$logit(\pi(\text{Senate Vote})) = \beta_1\text{Age} + \beta_2P24 + \beta_3Q14 + \beta_4Q13 + \beta_5(Age)(P24) + \epsilon$$
+$$\begin{aligned} \log\left(\frac{p}{1 - p}\right) &= \beta_0 + \beta_1(\text{age}) \\ &\quad + \beta_2(\text{P24}_{\text{Donald Trump}}) + \beta_3(\text{P24}_{\text{Someone Else}}) + \beta_4(\text{P24}_{\text{Did not vote}}) \\ &\quad + \beta_5(\text{Q13}_{\text{Somewhat better}}) + \beta_6(\text{Q13}_{\text{About the same}}) + \beta_7(\text{Q13}_{\text{Somewhat worse}}) \\ &\quad + \beta_8(\text{Q13}_{\text{Much worse}}) + \beta_9(\text{Q13}_{\text{Don't Know}}) \\ &\quad + \beta_{10}(\text{Q14}_{\text{Somewhat better}}) + \beta_{11}(\text{Q14}_{\text{About the same}}) + \beta_{12}(\text{Q14}_{\text{Somewhat worse}}) \\ &\quad + \beta_{13}(\text{Q14}_{\text{Much worse}}) + \beta_{14}(\text{Q14}_{\text{Don't Know}}) \\ &\quad + \beta_{15}(\text{age} \times \text{P24}_{\text{Donald Trump}}) + \beta_{16}(\text{age} \times \text{P24}_{\text{Someone Else}}) + \beta_{17}(\text{age} \times \text{P24}_{\text{Did not vote}}) \end{aligned}$$where each subscripted term is an indicator (dummy) variable equal to $1$ if the respondent is in that category and $0$ otherwise.
 
-The variables for our model correspond to how they were defined above. We fit this model on the full training set, and then used that fitted model on the unused 20% of the original data set to assess its predictive power. 
+The model predicts the log-odds of voting for Talarico from respondent age, 2024 presidential vote (P24), attitudes toward the state (Q13) and local (Q14) economies—each encoded as indicator variables relative to their baseline categories—and an age:P24 interaction allowing the effect of age to vary across prior voting groups. We fit this model on the full training set, and then used that fitted model on the unused 20% of the original data set to assess its predictive power. 
 
 # Results
+
+We used the fitted model to compute the predicted probability of electing Talarico, based on the new voters' qualities in each of the predictor variables. Using Youden's index, we found the ideal discriminant value was 0.44: this predicted probability level and our model correctly identified 92/104 Talarico voters, and 99/111 voters to other candidates. Table 4 outlines these raw reports, while Table 5 displays our sensitivty and specificity. 
 ```{r}
-final_model_all <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24, data = texas)
-summary(final_model_all)
+library(readr)
+# sectioning off final training set
+set.seed(514)
+predict_texas <- texas |>
+  slice_sample(prop = 0.2)
+# section remaining 80% for model building
+build_texas <- texas |>
+  anti_join(predict_texas, by = "caseid")
 ```
 
+```{r}
+# we chose to re-run our automated model selection 5 times on different samples of the build_texas data
+# each iteration ran over 4/5 of that selection
+# source
+# sets seed for reproducibility
+set.seed(514)
+# ensures that samples are the same each time
+# see note on attribution below this code chunk
+build_texas <- build_texas |>
+  mutate(fold = sample(rep(1:5, each = 860/5), size = 860))
+# each row left out of the other four samples exactly once
+selected_terms <- unlist(lapply(1:5, function(i) {
+  sub_train <- build_texas |> filter(fold != i) |> select(-fold)
+# define null model
+  null_glm <- glm(senate_binary ~ 1, data = sub_train, family = "binomial")
+# include potential predictors
+  full_glm <- glm(senate_binary ~ Q41_grid_B + Q41_grid_K + P24 + Q13 + Q14 + 
+                    age + income_k + GENDER_2 + RACE1 + EDU,
+                  data = sub_train, family = "binomial")
+  
+  rglm <- step(null_glm, direction = "both", scope = formula(full_glm), trace = 0)
+  attr(terms(rglm), "term.labels")
+}))
+
+
+```
+
+```{r}
+final_glm <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24, data = build_texas |> select(-fold), family = "binomial")
+new_results <- final_glm |> 
+  augment(newdata = predict_texas, type.predict = "response") |>
+  mutate(
+    # Convert probabilities into binary 0/1 predictions using a 0.5 threshold
+    predicted_class = ifelse(.fitted >= 0.44, 1, 0)
+  )
+```
+\setcounter{table}{3}
+```{r}
+new_results |>
+  select(senate_binary, predicted_class) |>
+  table() |>
+  addmargins() |>
+  as.data.frame.matrix() |>
+  kable(
+    caption = "Holdout Confusion Matrix ($\\pi$ = 0.44)",
+    align   = "r"
+  ) |>
+  add_header_above(
+    c("Actual" = 1, "Predicted" = n_distinct(new_results$predicted_class), " " = 1)
+  ) 
+```
+ 
+
+```{r}
+# see text below for attribution
+library(pROC)
+roc_obj <- roc(
+  response  = new_results$senate_binary,
+  predictor = new_results$.fitted,
+  quiet     = TRUE
+)
+
+coords(
+  roc_obj,
+  x     = "best",
+  best.method = "youden",
+  ret   = c("threshold", "sensitivity", "specificity", "accuracy")) |>
+  kable(
+    digits    = 3,
+    col.names = c("Threshold", "Sensitivity", "Specificity", "Accuracy"),
+    caption   = "Optimal Threshold Metrics (Youden's J)",
+    booktabs  = TRUE,
+    row.names = FALSE)
+
+plot(
+  roc_obj,
+  main        = "Figure 2: ROC Curve for Texas Senate Vote Model",
+  col         = "#1f4e78",
+  lwd         = 2,
+  print.auc   = TRUE,
+  print.thres = "best",
+  legacy.axes = TRUE,
+  xlim        = c(1, 0),
+  ylim        = c(0, 1),
+  xaxs        = "i",
+  yaxs        = "i"
+)
+```
+
+We visualized the maximum $\pi$ value on the area under the curve (AUC) in Figure 2. The model achieved an out-of-sample ROC-AUC of 0.927 on the holdout set, indicating very strong discriminative ability: given a randomly selected Talarico voter and a non-Talarico voter, the model correctly assigns a higher predicted probability to the Talarico voter 92.7% of the time.
+
+Satisfied with the validity and predictive power of our model, we re-fit it on the entire data set
+(n = 1075) to decide the final coefficients. 
+
+Our final model is written as:
+
+$$\begin{aligned}
+\log\left(\frac{\hat{p}}{1 - \hat{p}}\right) &= 0.297 + 0.013(\text{age}) \\
+&\quad - 4.195(\text{P24}_{\text{Donald Trump}}) - 1.701(\text{P24}_{\text{Someone Else}}) - 1.212(\text{P24}_{\text{Did not vote}}) \\
+&\quad - 0.342(\text{Q13}_{\text{Somewhat better}}) - 0.115(\text{Q13}_{\text{About the same}}) + 0.826(\text{Q13}_{\text{Somewhat worse}}) \\
+&\quad + 0.932(\text{Q13}_{\text{Much worse}}) - 0.237(\text{Q13}_{\text{Don't Know}}) \\
+&\quad + 0.620(\text{Q14}_{\text{Somewhat better}}) + 1.087(\text{Q14}_{\text{About the same}}) + 1.761(\text{Q14}_{\text{Somewhat worse}}) \\
+&\quad + 2.240(\text{Q14}_{\text{Much worse}}) + 0.199(\text{Q14}_{\text{Don't Know}}) \\
+&\quad - 0.027(\text{age} \times \text{P24}_{\text{Donald Trump}}) - 0.026(\text{age} \times \text{P24}_{\text{Someone Else}}) - 0.047(\text{age} \times \text{P24}_{\text{Did not vote}})
+\end{aligned}$$
+
+where $\hat{p} = \hat{P}(\text{senate\_binary} = 1)$ is the predicted probability of voting for Talarico, $age$ is the voters' age in 2026, mentioned in years, $P24$ is an indicator of who voters voted for in the 2024 presidential election, Kamala Harris being the reference category,
+$Q13$ and $Q14$ being indicators of attitude towards personal finances and the local economy, "much better than the previous year" being the reference level, and $(age)(P24)$ be an interaction between voters' age and their presidential pick in 2024.
+
 # Discussion
+The results of our final model yielded interesting results, including the exclusion of the majority of demographic predictors, official income in the state of Texas, and preference for data center presence within the state. One of the more interesting variables that was included in the model was the voters' perception of how their economic status has improved over the last election. Rather than the voters being more concerned with how their economic status factually improved their perception was more important to them. The importance of perception of economics continually associates with voting choice because of the relevance of Texas economics to voters. Based on a poll conducted by Texas 2036, 67.8% of voters are extremely or very concerned with Texas economics. Within this poll they also looked into if Texas voters are concerned with the country's economic status along with Texas’ status but within this poll 57% of the voters are more concerned with the state of Texas’ economic status. 
+
+When examining the predictor variable of data center opinion and its impact in the way that the voter's ballot is cast the data provided an interesting conclusion to the model. We found within the data pool that was used that the voters opinion on data centers does not change their voter ballot decision based on the politicians opinion of data centers. A similar question was examined by Planetizen where they examined the outcome of midterm results and found that in rural communities that have stated their opposition for data centers did not change their vote from the conservative options. Instead of voting for the democrat that is outwardly opposed to the data center still did not get their vote due to their other political opinions and stances. While opinion of data centers is not a useless variable within this data set, the data that we have selected does not value the opinions of the data centers as a needed predictor of the voting choice outcome. The model selection process that was chosen helped to ensure that there was no double dipping in the data. Rather than creating a model that perfectly matched the data that we were testing we conducted multiple splits of the data. This led to the ability to test and check our model with data it was not constructed with. And with this construction technique our model was chosen. This model helps lead to a prediction of voting response but also opens up the scope to new data that can be collected or new ways that this data can be used and interpreted. 
+
+The data from YouGov that gathered information about the results of the 2026 Texas election constructed the data based on multiple variables of observation for the voters. However, there are multiple limitations to the type of data that was collected and how it was collected. These limitations do not disprove the validity of our data but it does open the project up for future directions and research about the voting process. Leading to predictions that can be made to help outreach to sporadic voters leading to more Americans knowing and exercising their voting rights. Based on the form of data collections while it does allow for the majority of voters to be reached it can also be discriminatory. The survey is sent out electronically, which may not be the most effective for reaching some voters. Some individuals may not have access to a computer 24/7 therefore leaving them out of the data pool. This could then unintentionally leave out an economic demographic of individuals. Therefore, leaving a subsection of individuals out of the data pool. Another limitation that can be accounted for is the number of responses within the data set versus the number of registered voters in the state of Texas. Difference between these two observation numbers may cause an impact in what voter demographics we have access to. 
+
+While the majority of predictor variables were left out of the model, this model only values their predictive ability. It does not mean that their inclusion in surveys and questionnaires is useless, they may be helpful in different predictions or questions that political scientists would like to answer with the data that they have gathered. Each of these variables can be used in different ways and for different reasons but for this prediction model based on our specific methodology we then yielded our specific results. Within our results we found that opinion on Texas economics, past voting history, and personal opinion of economic growth to have the biggest impact towards the models ability of prediction. 
 
 # Bibliography
 
 # Data Analysis Appendix
+##### EDA
 ```{r load and wrangle data}
 library(dplyr)
 library(tidyverse)
@@ -343,9 +506,208 @@ texas <- texas |>
   filter(!is.na(income_k))
 ```
 
+```{r}
+#| include: false
+library(kableExtra)
+
+#voter_data |> count(Party, income) |> group_by(Party) |>
+  #arrange(income) |> kable()
+
+# Tables below used to create the tables
+
+texas |> count(senate_binary, income_k) |>
+  group_by(senate_binary) |>
+  arrange(income_k) |> kable()
+# Done
+texas |> count(senate_binary, Q41_grid_B) |>
+  group_by(senate_binary) |>
+  arrange(Q41_grid_B) |> kable()
+# Done
+texas |> count(senate_binary, Q41_grid_K) |>
+  group_by(senate_binary) |>
+  arrange(Q41_grid_K) |> kable()
+
+texas |> count(senate_binary, P24) |>
+  group_by(senate_binary) |>
+  arrange(P24) |> kable()
+
+texas |> count(senate_binary, RACE1) |>
+  group_by(senate_binary) |>
+  arrange(RACE1) |> kable()
+
+texas |> count(senate_binary, GENDER_2) |>
+  group_by(senate_binary) |>
+  arrange(GENDER_2) |> kable()
+
+texas |> group_by(senate_binary) |>
+  summarize(
+    "Mean Age" = mean(age),
+    "IQR Age" = IQR(age)
+  )
+
+texas |> count(senate_binary, Q14) |>
+  group_by(senate_binary) |>
+  arrange(Q14) |> kable()
+
+texas |> count(senate_binary, Q13) |>
+  group_by(senate_binary) |>
+  arrange(Q13) |> kable()
 
 
+b1 <- c("TX Economy (Paxton/Other)", "TX Economy (Talarico)", "Financial Status (Paxton/Other)", "Financial Status (Talarico)")
+# Much better
+b2 <- c("67 (11.8%)", "3 (0.6%)", "58 (10.2%)", "10 (2.0%)")
+# Somewhat better
+b3 <- c("161 (28.4%)", "13 (2.6%)", "138 (24.3%)", "14 (2.8%)")
+b4 <- c("173 (30.5%)", "57 (11.2%)", "223 (39.3%)", "121 (23.8%)")
+b5 <- c("94 (16.6%)", "172 (33.9%)", "81 (14.3%)", "195 (38,4%)")
+b6 <- c("48 (8.5%)", "257 (50.6%)", "51 (9.0%)", "163 (32.1%)")
+b7 <- c("24 (4.2%)", "6 (1.2%)", "16 (2.8%)", "5 (1.0%)")
 
+btable <- data.frame(b11 = b1, b22 = b2, b33 = b3, b44 = b4, b55 = b5, b66 = b6, b77 = b7)
+
+btable |> 
+  kbl(col.names = c("Voting", "Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't know"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position"))
+
+a1 <- c("Paxton/Other", "Talarico")
+a2 <- c(21, 427)
+a3 <- c(458, 20)
+a4 <- c(6, 9)
+a5 <- c(82, 52)
+
+atable <- data.frame(a11 = a1, a22 = a2, a33 = a3, a44 = a4, a55 = a5)
+
+c1 <- c("Paxton/Other", "Talarico")
+# Most frequent race
+c2 <- c("White (345)", "White (278)")
+# Second most frequent race
+c3 <- c("Hispanic/Latino (140)", "Hispanic/Latino (123)")
+# gender
+c4 <- c("264; 303", "219; 289")
+# Most frequent income
+c5 <- c("120,000-149,000 (64)", "More than $150,000 (84)")
+# Mean age (IQR)
+c6 <- c("50.0 (27.5)", "52.6 (25)")
+
+ctable <- data.frame(c11 = c1, c22 = c2, c33 = c3, c44 = c4, c55 = c5, c66 = c6)
+```
+
+Table 1: Opinions on TX economy and financial standing over past year
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+# Table for opinions on economy
+btable |> 
+  kbl(col.names = c("Opinions", "Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse", "Don't know"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position", "scale_down"))
+```
+
+Table 2: Presidential voter in 2024 election
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+
+atable |> 
+  kbl(col.names = c("Candidate", "Kamala Harris", "Donald Trump", "Someone else", "Did not vote"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position", "scale_down"))
+```
+
+Table 3: Respondent Demographics
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+ctable |> 
+  kbl(col.names = c("Candidate", "Most frequent race (n)", "2nd most frequent race (n)", "Gender (Male; Female)", "Most frequent income category (n)", "Mean age (IQR)"), align = "c", booktabs = T, linesep="", digits = c(3, 3, 3, 3, 3, 3)) |> 
+  kable_classic(full_width = F, latex_options = c("HOLD_position", "scale_down"))
+
+```
+
+```{r}
+#| fig-width: 10
+#| fig-height: 4.5
+library(patchwork)
+
+# data center attitude
+p1_data <- texas |>
+  filter(!is.na(Q41_grid_B), !is.na(senate_binary)) |>
+  mutate(senate_binary = if_else(senate_binary == 1, "Talarico", "Any other response")) |>
+  count(Q41_grid_B, senate_binary) |>
+  group_by(Q41_grid_B) |>
+  # calculate frequencies and proportion for each column
+  mutate(
+    pct = n / sum(n) * 100,
+    label = paste0(n, " (", round(pct, 1), "%)")
+  ) |>
+  ungroup()
+
+p1 <- ggplot(p1_data, aes(x = Q41_grid_B, y = n, fill = senate_binary)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = label),
+    position = position_fill(vjust = 0.5),
+    color = "white",
+    size = 2.5
+  ) +
+  scale_fill_manual(values = c("Any other response" = "darkred", "Talarico" = "darkblue")) +
+  scale_y_continuous(labels = scales::percent_format()) +
+  labs(
+    title = "Talarico Votes by Data Center Attitude",
+    x = "Data Centers' Impact on Local Economy",
+    y = "Percentage of Respondents",
+    fill = "Vote"
+  ) +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+# economy attitude
+p2_data <- texas |>
+  filter(!is.na(Q14), !is.na(senate_binary)) |>
+  mutate(senate_binary = if_else(senate_binary == 1, "Talarico", "Any other response")) |>
+  count(Q14, senate_binary) |>
+  group_by(Q14) |>
+    # calculate frequencies and proportion for each column
+  mutate(
+    pct = n / sum(n) * 100,
+    label = paste0(n, " (", round(pct, 1), "%)")
+  ) |>
+  ungroup()
+
+p2 <- ggplot(p2_data, aes(x = Q14, y = n, fill = senate_binary)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = label),
+    position = position_fill(vjust = 0.5),
+    color = "white",
+    size = 2.5
+  ) +
+  scale_fill_manual(values = c("Any other response" = "darkred", "Talarico" = "darkblue")) +
+  scale_y_continuous(labels = scales::percent_format()) +
+  labs(
+    title = "Talarico Votes by Economy Attitude",
+    x = "Local Economy Versus One Year Ago",
+    y = "Percentage of Respondents",
+    fill = "Vote"
+  ) +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+# Combine with shared legend underneath
+(p1 + p2) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
+```
+
+##### Methods
 ```{r section final training}
 library(readr)
 # sectioning off final training set
@@ -563,6 +925,7 @@ vif(main_glm)
 # with interaction
 vif(final_glm)
 ```
+##### Results
 
 ```{r}
 new_results <- final_glm |> 
@@ -633,5 +996,8 @@ plot(
 )
 ```
 
-
+```{r fitted full training model}
+final_model_all <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24, data = texas, family = "binomial")
+summary(final_model_all)
+```
 
