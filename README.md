@@ -7,7 +7,15 @@ From our repeated models, we identified 2024 presidential vote, perspective on t
 
 Our full report can be found in `final_project.pdf.` If you clone the entire repository and then hit render on `final_project.qmd,` it will fully generate an identical pdf as well. 
 
+Figure 1 highlights the two key qualities of a strong predictor:
+
+1) It must divide voters along party lines. Although data centers are a hot political issue, they were unpopular across all voter groups and did not sway intended vote choice toward Talarico.
+
+2) It must have sufficient variation in responses to carry statistical power. On the data center question, so many respondents chose the same option that the remaining categories were too small to influence the model, even where a sharper split existed.
+
+By contrast, a strong predictor like the economy question is both polarizing and well-distributed, allowing it to clearly distinguish between the two choices.
+
 ![Exploratory graph showing proportion of talarico voters for different issues](eda.png)
 
-
+Figure 2 shows our final AUC curve, with our best Youden's index discriminant labeled at $\pi$ = 0.45. 
 ![graph showing roc curve with specificty, sensitivity coords](roc.png)
