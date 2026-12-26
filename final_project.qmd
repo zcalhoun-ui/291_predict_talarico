@@ -79,7 +79,7 @@ In our study, we will look at [polling data](https://texaspolitics.utexas.edu/po
 
 ## EDA
 
-While the original data collection ammassed 1253 registered Texas voters, our starting file had 1200 observations. Of all investigated predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values.
+While the original data collection ammassed 1253 registered Texas voters, our starting file had 1200 observations. Of all investigated predictors, only household income had substantial missing values (10%). A chi-square test found no significant association between missing income and Senate vote choice ($\chi^2 = 1.69, \text{df} = 1, p = 0.194$), so we proceeded with analysis after removing those values (n = 1075).
 
 Table 1 describes the responses of participants on the Texas economy and person financial status as compared to the prior year. A greater proportion of Paxton/Other intended voters report that the economy is better and have a better financial status, in comparison to Talarico voters. Table 2 details the voting history of respondents, where a majority of Talarico supporters voted for Kamala Harris, and a majority of Paxton and other voters voted for Donald Trump. Table 3 describes the demographics of participants, sorted by intended Senate candidate. Finally, Figure 1 compares the proportion of senate votes for data center and local economy opinions. Table 1 is visualized in this graph, as well as data center opinions.
 
@@ -428,19 +428,25 @@ where $\hat{p} = \hat{P}(\text{senate\_binary} = 1)$ is the predicted probabilit
 $Q13$ and $Q14$ being indicators of attitude towards personal finances and the local economy, "much better than the previous year" being the reference level, and $(age)(P24)$ be an interaction between voters' age and their presidential pick in 2024.
 
 # Discussion
-The results of our final model yielded interesting results, including the exclusion of the majority of demographic predictors, official income in the state of Texas, and preference for data center presence within the state. One of the more interesting variables that was included in the model was the voters' perception of how their economic status has improved over the last election. Rather than the voters being more concerned with how their economic status factually improved their perception was more important to them. The importance of perception of economics continually associates with voting choice because of the relevance of Texas economics to voters. Based on a poll conducted by Texas 2036, 67.8% of voters are extremely or very concerned with Texas economics. Within this poll they also looked into if Texas voters are concerned with the country's economic status along with Texas’ status but within this poll 57% of the voters are more concerned with the state of Texas’ economic status. 
+The results of our final model yielded interesting results, including the exclusion of the majority of demographic predictors, official income in the state of Texas, and perceptions on data centers in the state. One of the more interesting variables that was included in the model was the voters' perception of whether their economic status had improved since the past year. Their perception on their self-relational finances had stronger predictive power than their actual annual income. The importance of perception of economics continually predicts voting choice because of the relevance of Texas economics to voters. Based on a poll conducted by Texas 2036, 67.8% of voters are extremely or very concerned with Texas economics (@ayrhart2026texas2036). Within this poll they also found that 57% of the voters are more concerned with the state of Texas’ economic status, than the whole country. 
 
-When examining the predictor variable of data center opinion and its impact in the way that the voter's ballot is cast the data provided an interesting conclusion to the model. We found within the data pool that was used that the voters opinion on data centers does not change their voter ballot decision based on the politicians opinion of data centers. A similar question was examined by Planetizen where they examined the outcome of midterm results and found that in rural communities that have stated their opposition for data centers did not change their vote from the conservative options. Instead of voting for the democrat that is outwardly opposed to the data center still did not get their vote due to their other political opinions and stances. While opinion of data centers is not a useless variable within this data set, the data that we have selected does not value the opinions of the data centers as a needed predictor of the voting choice outcome. The model selection process that was chosen helped to ensure that there was no double dipping in the data. Rather than creating a model that perfectly matched the data that we were testing we conducted multiple splits of the data. This led to the ability to test and check our model with data it was not constructed with. And with this construction technique our model was chosen. This model helps lead to a prediction of voting response but also opens up the scope to new data that can be collected or new ways that this data can be used and interpreted. 
+When examining the predictor variable of data center opinion and its impact in the way that the voter's ballot is cast the data provided an interesting conclusion to the model. We found that within our data pool, voters opinion on data centers does not change their voter ballot decision based on their chosen politicians' opinion of data centers. A similar question was examined by Planetizen where they examined the outcome of midterm results and found that rural communities that have stated their opposition for data centers did not change their vote from the conservative options (@planetizen2026datacenters). Instead of voting for the democrat that is outwardly opposed to the data center, other candidates still get their vote due to their other political opinions and stances. While opinion of data centers are not meaningless variables within this data set, the data that we have selected does not value the opinions of the data centers as a needed predictor of the voting choice outcome. 
 
-The data from YouGov that gathered information about the results of the 2026 Texas election constructed the data based on multiple variables of observation for the voters. However, there are multiple limitations to the type of data that was collected and how it was collected. These limitations do not disprove the validity of our data but it does open the project up for future directions and research about the voting process. Leading to predictions that can be made to help outreach to sporadic voters leading to more Americans knowing and exercising their voting rights. Based on the form of data collections while it does allow for the majority of voters to be reached it can also be discriminatory. The survey is sent out electronically, which may not be the most effective for reaching some voters. Some individuals may not have access to a computer 24/7 therefore leaving them out of the data pool. This could then unintentionally leave out an economic demographic of individuals. Therefore, leaving a subsection of individuals out of the data pool. Another limitation that can be accounted for is the number of responses within the data set versus the number of registered voters in the state of Texas. Difference between these two observation numbers may cause an impact in what voter demographics we have access to. 
+The model selection process that was chosen helped to ensure that there was no information bleed. Rather than creating a model that perfectly matched the data that we were testing, we conducted multiple splits of the data. This led to the ability to test and check our model with data it was not constructed with. Additionally, we used multiple rounds of stepwise selection on different folds of the training data, and only included terms which appeared in multiple final models to mitigate the instability and overfitting risks of automated selection. The model was not built to properly evaluate terms, so its existing terms should not be taken to be the true elements controlling Talarico vote likelihood. Additionally, we cannot establish a cause-and-effect relationship between the predictors and the outcome. 
 
-While the majority of predictor variables were left out of the model, this model only values their predictive ability. It does not mean that their inclusion in surveys and questionnaires is useless, they may be helpful in different predictions or questions that political scientists would like to answer with the data that they have gathered. Each of these variables can be used in different ways and for different reasons but for this prediction model based on our specific methodology we then yielded our specific results. Within our results we found that opinion on Texas economics, past voting history, and personal opinion of economic growth to have the biggest impact towards the models ability of prediction. 
+This model helps lead to a prediction of voting response but also opens up the scope to new data that can be collected or new ways that this data can be used and interpreted. Since this model is predictive in nature
 
-# Bibliography
+These limitations do not disprove the validity of our data but do open the project up for future directions and research about the voting process. We recommend using our model to help target Talarico's campaign towards voters who care about presidential elections but don't usually vote in midterms, and voters passionate about the local economy. It should not be used outside a Texas context, since Texas has a unique political identity which prioritizes local issues over national ones.
+
+The data from YouGov that gathered information about the results of the 2026 Texas election constructed the data based on multiple variables of observation for the voters (@bailey2026yougov). However, there are multiple limitations to the type of data that was collected and how it was collected. Based on the form of data collections, while it does allow for the majority of voters to be reached it can also be discriminatory. The survey is sent out electronically, which may not be the most effective for reaching some voters. Some individuals may not have access to a computer 24/7 therefore leaving them out of the data pool. This could then unintentionally leave out an economic demographic of individuals. Therefore, leaving a subsection of individuals out of the data pool. Another limitation that can be accounted for is the number of responses within the data set versus the number of registered voters in the state of Texas. Difference between these two observation numbers may cause an impact in what voter demographics we have access to. 
+
+
+These limitations do not disprove the validity of our data but do open the project up for future directions and research about the voting process. We recommend using our model to help target Talarico's campaign towards voters who care about presidential elections but don't usually vote in midterms, and voters passionate about the local economy. It should not be used outside a Texas context, since Texas has a unique political identity which prioritizes local issues over national ones. While the majority of predictor variables were left out of the model, this model only values their predictive ability. The other survey items may be meaningful in different predictions or questions that political scientists would like to answer with the data that they have gathered. From our fitted multiple logistic regression model, we found that opinion on Texas economics, past voting history, and personal opinion of economic growth, have the biggest impact towards correctly predicting votes for Senator-elect James Talarico. 
 
 # Data Analysis Appendix
 ##### EDA
 ```{r load and wrangle data}
+#| echo: true
 library(dplyr)
 library(tidyverse)
 texas_raw <- read_csv("output.csv")
@@ -489,6 +495,7 @@ texas$P24 <- factor(
 ```
 
 ```{r check na of individual predictors}
+#| echo: true
 predictors <- c("Q41_grid_B", "Q41_grid_K", "P24", "Q13", 
                 "Q14", "age", "income_k", "GENDER_2", "RACE1", "EDU")
 texas |>
@@ -508,6 +515,7 @@ texas <- texas |>
 
 ```{r}
 #| include: false
+#| echo: true
 library(kableExtra)
 
 #voter_data |> count(Party, income) |> group_by(Party) |>
@@ -596,7 +604,7 @@ ctable <- data.frame(c11 = c1, c22 = c2, c33 = c3, c44 = c4, c55 = c5, c66 = c6)
 Table 1: Opinions on TX economy and financial standing over past year
 
 ```{r}
-#| echo: false
+#| echo: true
 #| warning: false
 #| message: false
 
@@ -609,7 +617,7 @@ btable |>
 Table 2: Presidential voter in 2024 election
 
 ```{r}
-#| echo: false
+#| echo: true
 #| warning: false
 #| message: false
 
@@ -622,7 +630,7 @@ atable |>
 Table 3: Respondent Demographics
 
 ```{r}
-#| echo: false
+#| echo: true
 #| warning: false
 #| message: false
 
@@ -633,6 +641,7 @@ ctable |>
 ```
 
 ```{r}
+#| echo: true
 #| fig-width: 10
 #| fig-height: 4.5
 library(patchwork)
@@ -709,6 +718,7 @@ p2 <- ggplot(p2_data, aes(x = Q14, y = n, fill = senate_binary)) +
 
 ##### Methods
 ```{r section final training}
+#| echo: true
 library(readr)
 # sectioning off final training set
 set.seed(514)
@@ -720,6 +730,7 @@ build_texas <- texas |>
 ```
 
 ```{r section building data and run stepwise}
+#| echo: true
 # we chose to re-run our automated model selection 5 times on different samples of the build_texas data
 # each iteration ran over 4/5 of that selection
 # source
@@ -745,15 +756,17 @@ selected_terms <- unlist(lapply(1:5, function(i) {
 
 
 ```
-This code was inspired by running k-fold cross-validation in R, as outlined by Joachim Stork in "k-fold Cross-Validation in R (Example)." To randomly subset the data in k folds of roughly equal size, Stork recommends:`ind_train <- factor(sample(x = rep(1:k_folds, each = N / k_folds),  # Sample IDs for training data
+This code was inspired by running k-fold cross-validation in R, as outlined by Joachim Stork in "k-fold Cross-Validation in R (Example)" (@codecitation_kfold). To randomly subset the data in k folds of roughly equal size, Stork recommends:`ind_train <- factor(sample(x = rep(1:k_folds, each = N / k_folds),  # Sample IDs for training data
                            size = N))`
 
 
 ```{r}
+#| echo: true
 print(selected_terms)
 ```
 
 ```{r}
+#| echo: true
 # Count appearances across the 5 folds
 term_counts <- table(selected_terms)
 
@@ -809,6 +822,7 @@ stable_ints <- names(int_counts[int_counts >= 3])
 ```
 
 ```{r}
+#| echo: true
 # remove fold column now that finished with term selection
 train_df <- build_texas |> select(-fold)
 
@@ -831,6 +845,7 @@ anova(base_glm, final_int_glm, test = "Chisq")
 4. Plot $\log(\widehat{\theta}_b)$ against the mean value of the explanatory variable, $x_b$, for each of the $B$ intervals
 
 ```{r}
+#| echo: true
 senate_binned <- build_texas |> filter(!is.na(age)) |>
  group_by(age_bin = cut_number(age, n = 10)) |>
   summarize(n = n(), 
@@ -880,6 +895,7 @@ texas_glm <- glm(senate_binary ~ age + P24 + Q13 + Q14 + P24:age, data = build_t
 
 
 ```{r}
+#| echo: true
 library(broom)
 # Calculating and plotting deviance residuals for the final model to identify outliers
 texas_glm |> augment() |> ggplot(aes(x = .fitted, y = .resid)) + geom_point() + geom_hline(yintercept = 0, col = "black") + geom_hline(yintercept = c(-2, 2), linetype = "dashed", color = "darkorange") +
@@ -887,6 +903,7 @@ texas_glm |> augment() |> ggplot(aes(x = .fitted, y = .resid)) + geom_point() + 
 ```
 
 ```{r}
+#| echo: true
 # Create the case influence data frame
 case_influence <- augment(final_glm) |>
   mutate(row_id = row_number())
@@ -928,6 +945,7 @@ vif(final_glm)
 ##### Results
 
 ```{r}
+#| echo: true
 new_results <- final_glm |> 
   augment(newdata = predict_texas, type.predict = "response") |>
   mutate(
@@ -937,6 +955,7 @@ new_results <- final_glm |>
 ```
 
 ```{r}
+#| echo: true
 library(knitr)
 library(kableExtra)
 conf_matrix <- table(
@@ -968,6 +987,7 @@ new_results |>
 
 
 ```{r}
+#| echo: true
 # see text below for attribution
 library(pROC)
 roc_obj <- roc(
@@ -983,9 +1003,10 @@ coords(
   ret   = c("threshold", "sensitivity", "specificity", "accuracy")
 )
 ```
-This is an open-source package with documentation for building and comparing different ROC curves. I followed their documentation. The `roc` function builds ROC curves and saves them as ROC object types. The `coords()` function returns the coordinates of the ROC curve which best satisfy the desired condition— in this case, the determinant $\pi$ value where the Youden's index (max(specificities + sensitivities)) is highest.  
+This is an open-source package with documentation for building and comparing different ROC curves (@robin2026proc_pkg). I followed their documentation. The `roc` function builds ROC curves and saves them as ROC object types. The `coords()` function returns the coordinates of the ROC curve which best satisfy the desired condition— in this case, the determinant $\pi$ value where the Youden's index (max(specificities + sensitivities)) is highest.  
 
 ```{r}
+#| echo: true
 plot(
   roc_obj,
   main       = "ROC Curve for Infrequent Voter Model (aug_new)",
@@ -997,7 +1018,9 @@ plot(
 ```
 
 ```{r fitted full training model}
+#| echo: true
 final_model_all <- glm(senate_binary ~ age + P24 + Q13 + Q14 + age:P24, data = texas, family = "binomial")
 summary(final_model_all)
 ```
 
+# Bibliography
